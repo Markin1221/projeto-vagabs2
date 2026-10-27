@@ -15,7 +15,9 @@ from ..db import Base, engine
 from ..models import CentroCusto, Evento, EventoApelido, ItemDespesa, RegraClassificacao, LinhaQuinzena, RegraQuinzena, Configuracao
 
 DADOS = Path(__file__).parent / "dados"
-CONFIG_PADRAO = {"taxa_cooperativa": "1000.00", "taxa_sindicato": "100.00", "conta_quinzena": "12345-6"}
+CONFIG_PADRAO = {"taxa_cooperativa": "1000.00", "taxa_sindicato": "100.00", "conta_quinzena": "12345-6",
+                 # débito/crédito das intermunicipais: carro 04xx é do Terminal Tiuma, 11xx do Terminal Ponte
+                 "terminais": '{"terminal_tiuma": ["04"], "terminal_ponte": ["11"]}'}
 
 
 def _ler(nome):
