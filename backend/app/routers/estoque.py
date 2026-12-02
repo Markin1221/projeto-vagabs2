@@ -277,6 +277,51 @@ def registrar_saida(d: SaidaIn, db: Session = Depends(get_db)):
     return [_mov_out(m) for m in movs]
 
 
+class ItemEntrada(BaseModel):
+    produto_id: int | None = None
+    produto_nome: str | None = None  # produto que ainda não existe: é cadastrado na hora
+    unidade: str | None = None
+    tamanho: str | None = None
+    quantidade: int = Field(gt=0)
+
+
+class EntradaIn(BaseModel):
+    data: date | None = None
+    observacao: str | None = None
+    itens: list[ItemEntrada] = Field(min_length=1)
+
+
+def _chave_produto(n: str) -> str:
+    return " ".join(unicodedata.normalize("NFD", n or "").encode("ascii", "ignore").decode().lower().split())
+
+
+@router.post("/entradas", response_model=list[MovimentoOut], status_code=201)
+def registrar_entrada(d: EntradaIn, db: Session = Depends(get_db)):
+    """Chegou mercadoria: vários produtos e/ou vários tamanhos de uma vez. Produto novo é cadastrado (o mesmo nome,
+    sem ligar para acento e maiúscula, vira o mesmo produto). Ou entra tudo, ou nada."""
+    try:
+        por_nome = {_chave_produto(p.nome): p for p in db.scalars(select(ProdutoEstoque)).all()}
+        movs = []
+        for it in d.itens:
+            if it.produto_id:
+                p = _produto(db, it.produto_id)
+            else:
+                nome = " ".join((it.produto_nome or "").split())
+                if not nome:
+                    raise HTTPException(422, "Tem item sem produto")
+                p = por_nome.get(_chave_produto(nome))
+                if not p:
+                    p = ProdutoEstoque(nome=nome, unidade=(it.unidade or "").strip() or "un", minimo=0, ativo=True, saldo=0)
+                    db.add(p)
+                    por_nome[_chave_produto(nome)] = p
+            movs.append(_movimentar(db, p, "ENTRADA", it.quantidade, None, d.data, d.observacao, tamanho=it.tamanho))
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    return [_mov_out(m) for m in movs]
+
+
 class MovimentoEdit(BaseModel):
     quantidade: int = Field(gt=0)
     pessoa: str | None = None

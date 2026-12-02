@@ -1,7 +1,7 @@
 "use client";
 // Estoque do administrativo: ações rápidas no topo (alguém pegou / chegou produto / pedido), números do dia e abas
 // em cartões: produtos (saldo), histórico (linha do tempo), pessoas (última vez que pegou) e pedidos (quem está esperando).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import Modal from "../ui/Modal";
 import { Lapis, Lixo, Mais, Ok } from "../ui/Icones";
 import { api, data, mensagemDeErro } from "../lib";
@@ -153,8 +153,9 @@ function parecido(digitado, nome) {
 }
 
 // Campo de produto que sugere os parecidos. Se nada for escolhido, o texto vira um produto novo na hora de salvar.
-function CampoProduto({ mov, setMov, produtos }) {
+function CampoProduto({ mov, setMov, produtos, autoFocus = true }) {
   const [aberto, setAberto] = useState(false);
+  const idLista = useId();
   const escolhido = produtos.find((p) => p.id === Number(mov.produto_id));
   const texto = mov.produto_nome ?? "";
   const exato = produtos.find((p) => norm(p.nome) === norm(texto));
@@ -168,13 +169,13 @@ function CampoProduto({ mov, setMov, produtos }) {
   return (
     <label style={{ gridColumn: "1 / -1", position: "relative" }}>Produto <span className="dica-campo">escolha um ou digite um nome novo</span>
       <input value={texto} onChange={digitar} onFocus={() => setAberto(true)} onBlur={() => setTimeout(() => setAberto(false), 150)}
-        placeholder="Ex.: Papel A4" required autoFocus autoComplete="off" role="combobox" aria-expanded={aberto} aria-controls="sugestoes-produto"
+        placeholder="Ex.: Papel A4" autoFocus={autoFocus} autoComplete="off" role="combobox" aria-expanded={aberto} aria-controls={idLista}
         onKeyDown={(e) => {
           if (e.key === "Escape" && aberto) { e.stopPropagation(); setAberto(false); }
           if (e.key === "Enter" && aberto && !escolhido && texto.trim() && sugestoes[0]) { e.preventDefault(); escolher(sugestoes[0]); }
         }} />
       {aberto && sugestoes.length > 0 && !(escolhido && sugestoes.length === 1 && sugestoes[0].id === escolhido.id) && (
-        <ul id="sugestoes-produto" role="listbox" className="est-sugestoes">
+        <ul id={idLista} role="listbox" className="est-sugestoes">
           {texto.trim() && !exato && <li className="mudo">Parecidos com “{texto.trim()}”:</li>}
           {sugestoes.map((p) => (
             <li key={p.id} role="option" aria-selected={escolhido?.id === p.id}>
@@ -259,7 +260,7 @@ function EscolherTamanho({ produto, valor, aoMudar, soComSaldo, outro }) {
           disabled={soComSaldo && !t.saldo} title={`${t.saldo} no estoque`} onClick={() => aoMudar(valor === t.tamanho ? "" : t.tamanho)}>
           <b>{t.tamanho}</b><small>{t.saldo}</small></button>))}
       {outro && <input className={"est-tam-outro" + (ehOutro ? " ativo" : "")} value={ehOutro ? valor : ""} onChange={(e) => aoMudar(e.target.value.toUpperCase())}
-        placeholder={tams.length ? "Outro" : "Ex.: M, 40"} aria-label="Outro tamanho" />}
+        placeholder={tams.length ? "Outro" : "Ex.: M"} aria-label="Outro tamanho" />}
     </div>
   );
 }
@@ -326,48 +327,132 @@ function ModalSaida({ saida, setSaida, produtos, pessoas, aoSalvar }) {
   );
 }
 
-// Entrada: produto (escolhe ou cadastra na hora), quantidade e data.
-function ModalMovimento({ mov, setMov, produtos, aoSalvar }) {
+// Entrada em lote: vários produtos de uma vez e, nos que têm tamanho, uma grade com a quantidade de cada tamanho.
+let seqEnt = 0;
+const novoItemEntrada = (p) => ({ chave: ++seqEnt, produto_id: p?.id || "", produto_nome: p?.nome || "", unidade: p?.unidade || "un", quantidade: 1, temTam: false, qtds: {}, extras: [] });
+const tamsDoItem = (it, prod) => {
+  const doProduto = (prod?.tamanhos || []).map((t) => t.tamanho);
+  return [...doProduto, ...it.extras.filter((t) => !doProduto.includes(t))];
+};
+
+function GradeTamanhos({ item, set, prod }) {
+  const [novo, setNovo] = useState("");
+  const tams = tamsDoItem(item, prod);
+  const saldo = Object.fromEntries((prod?.tamanhos || []).map((t) => [t.tamanho, t.saldo]));
+  const add = (lista) => {
+    const ns = [...new Set(lista.map((x) => x.trim().toUpperCase()).filter((x) => x && !tams.includes(x)))];
+    if (ns.length) set({ ...item, extras: [...item.extras, ...ns] });
+    setNovo("");
+  };
+  const total = tams.reduce((t, k) => t + (Number(item.qtds[k]) || 0), 0);
+  return (
+    <div className="est-grade-tams">
+      {tams.length > 0 && (
+        <div className="est-grade-tams-lista">{tams.map((k) => (
+          <label key={k} className={"est-celula-tam" + (Number(item.qtds[k]) > 0 ? " cheia" : "")}>
+            <b>{k}</b><small>{k in saldo ? `tem ${saldo[k]}` : "novo"}</small>
+            <input type="number" inputMode="numeric" min="0" value={item.qtds[k] ?? ""} placeholder="0" aria-label={`Quantidade do tamanho ${k}`}
+              onChange={(e) => set({ ...item, qtds: { ...item.qtds, [k]: e.target.value } })} onFocus={(e) => e.target.select()} />
+          </label>))}</div>)}
+      <div className="est-grade-tams-add">
+        <input value={novo} placeholder={tams.length ? "+ tamanho" : "Digite os tamanhos: P, M, G…"} aria-label="Adicionar tamanho"
+          onChange={(e) => (/[,;]$/.test(e.target.value) ? add(e.target.value.split(/[,;]/)) : setNovo(e.target.value))}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(novo.split(/[,;]/)); } }} onBlur={() => novo.trim() && add(novo.split(/[,;]/))} />
+        {MODELOS_TAMANHO.map(([nome, ts]) => <button key={nome} type="button" className="btn" onClick={() => add(ts)}>{nome}</button>)}
+        {total > 0 && <span className="est-grade-total">Total <b>{total}</b> {prod?.unidade || item.unidade || "un"}</span>}
+      </div>
+      {!tams.length && <small className="mudo">Escolha um modelo (Roupa, Calçado, Calça) ou digite os tamanhos separados por vírgula.</small>}
+    </div>
+  );
+}
+
+function ItemEntrada({ item, set, produtos, aoRemover, n }) {
+  const prod = produtos.find((p) => p.id === Number(item.produto_id));
+  const novo = !prod && item.produto_nome.trim();
+  const podeTer = !prod || !prod.saldo;
+  const porTam = comTamanho(prod) || (podeTer && item.temTam);
+  return (
+    <div className="est-entrada-item">
+      <div className="est-entrada-cab">
+        <span className="est-entrada-n" aria-hidden>{n}</span>
+        <div className="form-modal est-entrada-produto"><CampoProduto mov={item} setMov={set} produtos={produtos} autoFocus={!item.produto_id} /></div>
+        {aoRemover && <button type="button" className="icone perigo" aria-label="Tirar este produto" title="Tirar" onClick={aoRemover}><Lixo /></button>}
+      </div>
+      {porTam ? <GradeTamanhos item={item} set={set} prod={prod} /> : (
+        <div className="est-linha">
+          <div className="est-campo"><span>Quantidade</span><Qtd valor={item.quantidade} aoMudar={(v) => set({ ...item, quantidade: v })} /></div>
+          {prod && Number(item.quantidade) > 0 && <small className="mudo est-fica">Vai ficar com {prod.saldo + Number(item.quantidade)} {prod.unidade}</small>}
+        </div>)}
+      <div className="est-entrada-rodape">
+        {novo && <label className="est-unidade">Unidade <input value={item.unidade} onChange={(e) => set({ ...item, unidade: e.target.value })} placeholder="un" /></label>}
+        {!comTamanho(prod) && (podeTer
+          ? <button type="button" className="btn est-link" onClick={() => set({ ...item, temTam: !item.temTam })}>{item.temTam ? "Não tem tamanho" : "+ Tem tamanho (vários números)"}</button>
+          : prod && <small className="mudo">Sem tamanho (tem estoque sem tamanho)</small>)}
+      </div>
+    </div>
+  );
+}
+
+function ModalEntrada({ ent, setEnt, produtos, aoSalvar }) {
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
-  const muda = (k, v) => setMov({ ...mov, [k]: v });
-  const prod = produtos.find((p) => p.id === Number(mov.produto_id));
-  const novo = !prod && (mov.produto_nome || "").trim();
+  const setItem = (i) => (novo) => setEnt((e) => ({ ...e, itens: e.itens.map((x, j) => (j === i ? novo : x)) }));
+  // transforma a tela nas linhas que o servidor recebe (uma por tamanho com quantidade)
+  function montar() {
+    const out = [];
+    for (const it of ent.itens) {
+      const prod = produtos.find((p) => p.id === Number(it.produto_id));
+      const nome = it.produto_nome.trim();
+      if (!prod && !nome) continue; // linha em branco: ignora
+      const base = prod ? { produto_id: prod.id } : { produto_nome: nome, unidade: it.unidade };
+      const rotulo = prod?.nome || nome;
+      if (comTamanho(prod) || ((!prod || !prod.saldo) && it.temTam)) {
+        const ks = tamsDoItem(it, prod).filter((k) => Number(it.qtds[k]) > 0);
+        if (!ks.length) throw new Error(`Coloque a quantidade de pelo menos um tamanho de ${rotulo}.`);
+        ks.forEach((k) => out.push({ ...base, tamanho: k, quantidade: Number(it.qtds[k]), rotulo }));
+      } else {
+        if (!(Number(it.quantidade) > 0)) throw new Error(`Coloque a quantidade de ${rotulo}.`);
+        out.push({ ...base, quantidade: Number(it.quantidade), rotulo });
+      }
+    }
+    if (!out.length) throw new Error("Escolha ou digite pelo menos um produto.");
+    return out;
+  }
+  let previa = null;
+  try { const l = montar(); previa = { un: l.reduce((t, x) => t + x.quantidade, 0), produtos: new Set(l.map((x) => x.rotulo.toLowerCase())).size }; } catch { /* ainda incompleto */ }
   async function salvar(ev) {
-    ev.preventDefault(); setErro(""); setSalvando(true);
+    ev.preventDefault(); setErro("");
+    let linhas;
+    try { linhas = montar(); } catch (x) { return setErro(x.message); }
+    setSalvando(true);
     try {
-      let pid = prod?.id;
-      if (!pid && novo) pid = (await api("/estoque/produtos", { method: "POST", body: JSON.stringify({ nome: novo, unidade: (mov.unidade || "").trim() || "un", minimo: 0 }) })).id;
-      if (!pid) throw new Error("Escolha ou digite o produto");
-      if (comTamanho(prod) && !(mov.tamanho || "").trim()) throw new Error(`Escolha o tamanho de ${prod.nome} (ou digite um novo em “Outro”).`);
-      const m = await api("/estoque/movimentos", { method: "POST", body: JSON.stringify({ tipo: "ENTRADA", produto_id: pid, tamanho: (mov.tamanho || "").trim() || null, quantidade: Number(mov.quantidade), data: mov.data, observacao: mov.observacao || null }) });
-      setMov(null);
-      aoSalvar(`Entraram ${m.quantidade} ${m.unidade} de ${m.produto}${m.tamanho ? ` (${m.tamanho})` : ""}${novo ? " · produto novo" : ""}`, () => api(`/estoque/movimentos/${m.id}`, { method: "DELETE" }));
+      const movs = await api("/estoque/entradas", { method: "POST", body: JSON.stringify({ data: ent.data, observacao: ent.observacao || null,
+        itens: linhas.map(({ rotulo, ...l }) => l) }) });
+      setEnt(null);
+      const un = movs.reduce((t, m) => t + m.quantidade, 0);
+      const texto = movs.length === 1 ? `Entraram ${un} ${movs[0].unidade} de ${movs[0].produto}${movs[0].tamanho ? ` (${movs[0].tamanho})` : ""}`
+        : `Entrada registrada: ${un} itens em ${plural(new Set(movs.map((m) => m.produto_id)).size, "produto", "produtos")}`;
+      aoSalvar(texto, async () => { for (const m of [...movs].reverse()) await api(`/estoque/movimentos/${m.id}`, { method: "DELETE" }); });
     } catch (x) { setErro(mensagemDeErro(x)); setSalvando(false); }
   }
   return (
-    <Modal titulo="Chegou produto" subtitulo={prod ? `${prod.nome} · tem ${prod.saldo} ${prod.unidade}` : "Escolha um produto ou digite um nome novo"} onClose={() => setMov(null)}
-      rodape={<><button type="button" className="btn" onClick={() => setMov(null)}>Cancelar</button><button type="submit" form="form-mov" className="btn primario" disabled={salvando}>{salvando ? "Registrando…" : novo ? "Cadastrar e registrar" : "Registrar entrada"}</button></>}>
-      <form id="form-mov" className="est-form" onSubmit={salvar}>
-        <div className="form-modal"><CampoProduto mov={mov} setMov={setMov} produtos={produtos} /></div>
-        <div className="est-linha">
-          <div className="est-campo"><span>Quantidade{prod || novo ? ` (${prod?.unidade || mov.unidade || "un"})` : ""}</span><Qtd valor={mov.quantidade} aoMudar={(v) => muda("quantidade", v)} /></div>
-          {novo && <label className="est-campo"><span>Unidade <span className="dica-campo">un, cx, resma…</span></span><input value={mov.unidade ?? "un"} onChange={(e) => muda("unidade", e.target.value)} /></label>}
+    <Modal largo titulo="Chegou produto" subtitulo="Lance tudo o que chegou de uma vez: vários produtos e, nos que têm tamanho, a quantidade de cada número." onClose={() => setEnt(null)}
+      rodape={<>
+        {previa && <span className="est-previa">{previa.un} {previa.un === 1 ? "item" : "itens"} · {plural(previa.produtos, "produto", "produtos")}</span>}
+        <button type="button" className="btn" onClick={() => setEnt(null)}>Cancelar</button>
+        <button type="submit" form="form-entrada" className="btn primario" disabled={salvando}>{salvando ? "Registrando…" : "Registrar entrada"}</button></>}>
+      <form id="form-entrada" className="est-form" onSubmit={salvar}>
+        <div className="est-entrada-itens">
+          {ent.itens.map((it, i) => (
+            <ItemEntrada key={it.chave} n={i + 1} item={it} set={setItem(i)} produtos={produtos}
+              aoRemover={ent.itens.length > 1 ? () => setEnt((e) => ({ ...e, itens: e.itens.filter((_, j) => j !== i) })) : null} />))}
+          <button type="button" className="btn est-mais-item" onClick={() => setEnt((e) => ({ ...e, itens: [...e.itens, novoItemEntrada()] }))}><Mais />Mais um produto</button>
         </div>
-        {(() => {
-          // tamanho: sempre à vista. Produto com tamanhos mostra os botões; produto novo (ou zerado) pode passar a ter.
-          const podeTer = !prod || !prod.saldo;
-          if (comTamanho(prod) || (podeTer && mov.temTam)) return (
-            <div className="est-campo"><span>Tamanho{comTamanho(prod) ? "" : " (o produto passa a ser separado por tamanho)"}</span>
-              <EscolherTamanho produto={prod} valor={mov.tamanho || ""} aoMudar={(t) => muda("tamanho", t)} outro />
-              {!comTamanho(prod) && <button type="button" className="btn est-link" onClick={() => setMov({ ...mov, temTam: false, tamanho: "" })}>Não tem tamanho</button>}</div>);
-          if (podeTer) return <button type="button" className="btn est-link" onClick={() => muda("temTam", true)}>+ Tem tamanho (P, M, G, 38, 40…)</button>;
-          return <small className="mudo">{prod.nome} não é separado por tamanho. Para separar, zere o estoque dele e edite o produto.</small>;
-        })()}
-        {prod && Number(mov.quantidade) > 0 && (!comTamanho(prod) || mov.tamanho) && <small className="mudo">
-          Vai ficar com {saldoDe(prod, mov.tamanho) + Number(mov.quantidade)} {prod.unidade}{mov.tamanho ? ` no ${mov.tamanho}` : ""}.</small>}
-        <div className="est-campo"><span>Quando</span><CampoData valor={mov.data} aoMudar={(v) => muda("data", v)} /></div>
-        <label className="est-campo"><span>Observação <span className="dica-campo">opcional · ex.: nota, fornecedor</span></span><input value={mov.observacao} onChange={(e) => muda("observacao", e.target.value)} /></label>
+        <div className="est-linha">
+          <div className="est-campo"><span>Quando chegou</span><CampoData valor={ent.data} aoMudar={(v) => setEnt((e) => ({ ...e, data: v }))} /></div>
+          <label className="est-campo est-cresce"><span>Observação <span className="dica-campo">opcional · nota, fornecedor</span></span>
+            <input value={ent.observacao} onChange={(e) => setEnt((x) => ({ ...x, observacao: e.target.value }))} /></label>
+        </div>
         {erro && <p className="msg ruim" role="alert">{erro}</p>}
       </form>
     </Modal>
@@ -787,7 +872,7 @@ export default function Estoque() {
   const [movimentos, setMovimentos] = useState([]);
   const [pessoas, setPessoas] = useState([]);
   const [pedidos, setPedidos] = useState([]);
-  const [mov, setMov] = useState(null);
+  const [ent, setEnt] = useState(null);
   const [ped, setPed] = useState(null);
   const [saida, setSaida] = useState(null);
   const [ficha, setFicha] = useState(null);
@@ -812,7 +897,7 @@ export default function Estoque() {
   const abrirMov = (m) => {
     setFicha(null);
     if (m.tipo === "SAIDA") return setSaida({ pessoa: m.pessoa || "", data: hoje(), observacao: "", itens: [novoItem(m.produto_id || "")] });
-    setMov({ produto_id: "", produto_nome: produtos.find((p) => p.id === m.produto_id)?.nome ?? "", unidade: "un", quantidade: 1, pessoa: "", data: hoje(), observacao: "", ...m }); };
+    setEnt({ data: hoje(), observacao: "", itens: [novoItemEntrada(produtos.find((p) => p.id === m.produto_id))] }); };
   const abrirPedido = (pessoa) => { setFicha(null); setPed({ pessoa: pessoa || "", produto_id: "", descricao: "", quantidade: 1, data_pedido: hoje(), observacao: "" }); };
   const abrirFicha = (nome, renomear = false) => setFicha({ nome, renomear });
   const pendentes = useMemo(() => pedidos.filter((p) => p.status === "PENDENTE").length, [pedidos]);
@@ -852,7 +937,7 @@ export default function Estoque() {
       {ficha && <FichaPessoa key={ficha.nome} nome={ficha.nome} renomear={ficha.renomear} pessoas={pessoas} aoFechar={() => setFicha(null)} aoMovimentar={abrirMov} aoPedir={abrirPedido}
         aoMudar={carregar} aoRenomeado={(n) => setFicha({ nome: n, renomear: false })} />}
       {saida && <ModalSaida saida={saida} setSaida={setSaida} produtos={produtos} pessoas={pessoas} aoSalvar={feito} />}
-      {mov && <ModalMovimento mov={mov} setMov={setMov} produtos={produtos} aoSalvar={feito} />}
+      {ent && <ModalEntrada ent={ent} setEnt={setEnt} produtos={produtos} aoSalvar={feito} />}
       {ped && <ModalPedido ped={ped} setPed={setPed} produtos={produtos} pessoas={pessoas} aoSalvar={feito} />}
       {aviso && (
         <div key={aviso.id} className="est-aviso" role="status">

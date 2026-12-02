@@ -251,3 +251,39 @@ input.est-busca, .est-busca-pessoa input { flex: 1 1 240px; max-width: 340px; mi
 .est-tam-tag { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 99px; background: var(--marca-suave); color: var(--marca); font-size: 12px; font-weight: 600; vertical-align: 1px; }
 .btn.est-link { justify-self: start; border: 0; background: none; padding: 0; color: var(--marca); font-weight: 500; }
 .btn.est-link:hover { text-decoration: underline; }
+.est-tams input.est-tam-outro::placeholder { text-transform: none; }
+
+/* ===== Entrada em lote ===== */
+.est-entrada-itens { display: grid; gap: 12px; }
+.est-entrada-item { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--linha); border-radius: var(--raio-g); background: var(--painel-2); }
+.est-entrada-cab { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; }
+.est-entrada-n { display: grid; place-items: center; width: 26px; height: 26px; margin-top: 2px; border-radius: 50%; background: var(--marca-suave); color: var(--marca); font-size: 13px; font-weight: 600; }
+.est-entrada-produto { display: block; }
+.est-entrada-produto > label { display: grid; gap: 4px; }
+.est-entrada-rodape { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.est-entrada-rodape:empty { display: none; }
+.est-unidade { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--tinta-2); }
+.est-unidade input { width: 90px; }
+.est-fica { align-self: center; margin-top: 22px; }
+.est-previa { margin-right: auto; color: var(--tinta-2); font-size: 13px; }
+
+.est-grade-tams { display: grid; gap: 10px; }
+.est-grade-tams-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.est-celula-tam { display: grid; justify-items: center; gap: 2px; padding: 8px 6px; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--painel); cursor: text; transition: border-color .12s, background .12s; }
+.est-celula-tam b { font-size: 15px; }
+.est-celula-tam small { font-size: 11px; color: var(--tinta-3); }
+.est-celula-tam input { width: 100%; margin-top: 4px; text-align: center; font-weight: 600; padding: 6px 4px; -moz-appearance: textfield; }
+.est-celula-tam input::-webkit-outer-spin-button, .est-celula-tam input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.est-celula-tam:focus-within { border-color: var(--foco); }
+.est-celula-tam.cheia { border-color: var(--marca); background: var(--marca-suave); }
+.est-celula-tam.cheia b { color: var(--marca); }
+.est-grade-tams-add { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.est-grade-tams-add input { width: 200px; min-height: 34px; }
+.est-grade-tams-add .btn { padding: 4px 10px; font-size: 13px; }
+.est-grade-total { margin-left: auto; font-size: 13px; color: var(--tinta-2); }
+.est-grade-total b { color: var(--marca); font-size: 15px; }
+@media (max-width: 560px) {
+  .est-grade-tams-lista { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+  .est-grade-tams-add input { width: 100%; }
+  .est-grade-total { margin-left: 0; }
+}

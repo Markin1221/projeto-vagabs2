@@ -168,3 +168,27 @@ def test_nao_separa_por_tamanho_com_estoque_sem_tamanho(client):
     base = {"nome": p["nome"], "unidade": "un", "minimo": 0, "ativo": True}
     assert client.put(f"/estoque/produtos/{p['id']}", json={**base, "tamanhos": ["P"]}).status_code == 422
     assert client.get("/estoque/produtos").json()[0]["tamanhos"] == []
+
+
+def test_entrada_em_lote_com_tamanhos_e_produto_novo(client):
+    cam = client.post("/estoque/produtos", json={"nome": "Camiseta", "tamanhos": ["P", "M"]}).json()
+    r = client.post("/estoque/entradas", json={"observacao": "NF 123", "itens": [
+        {"produto_id": cam["id"], "tamanho": "P", "quantidade": 3},
+        {"produto_id": cam["id"], "tamanho": "G", "quantidade": 2},                    # tamanho novo
+        {"produto_nome": "Bota", "tamanho": "40", "quantidade": 4},                    # produto novo com tamanho
+        {"produto_nome": "bóta", "tamanho": "42", "quantidade": 1},                    # mesmo produto
+        {"produto_nome": "Papel A4", "unidade": "resma", "quantidade": 10}]})          # produto novo sem tamanho
+    assert r.status_code == 201 and len(r.json()) == 5
+    prods = {p["nome"]: p for p in client.get("/estoque/produtos").json()}
+    assert set(prods) == {"Camiseta", "Bota", "Papel A4"}
+    assert {t["tamanho"]: t["saldo"] for t in prods["Camiseta"]["tamanhos"]} == {"P": 3, "M": 0, "G": 2}
+    assert prods["Bota"]["saldo"] == 5 and [t["tamanho"] for t in prods["Bota"]["tamanhos"]] == ["40", "42"]
+    assert prods["Papel A4"]["unidade"] == "resma" and prods["Papel A4"]["saldo"] == 10
+
+
+def test_entrada_em_lote_tudo_ou_nada(client):
+    cam = client.post("/estoque/produtos", json={"nome": "Camiseta", "tamanhos": ["P"]}).json()
+    r = client.post("/estoque/entradas", json={"itens": [{"produto_nome": "Caneta", "quantidade": 5},
+                                                         {"produto_id": cam["id"], "quantidade": 1}]})  # sem tamanho
+    assert r.status_code == 422
+    assert [p["nome"] for p in client.get("/estoque/produtos").json()] == ["Camiseta"]
