@@ -3,7 +3,7 @@
 // Os custos fixos (motoristas e permissionário) ficam guardados no backend em faixas de meses.
 import { useEffect, useState } from "react";
 import Soltar from "../../ui/Soltar";
-import { Baixar, Fechar, Lixo, Mais } from "../../ui/Icones";
+import { Baixar, Fechar, Lapis, Lixo, Mais, Ok } from "../../ui/Icones";
 import { API, autFetch, fmt, mensagemDeErro } from "../../lib";
 import { CHAVE_TOKEN } from "../operacoes";
 import "../../raiox/raiox.css";
@@ -119,6 +119,44 @@ function Relatorios({ custosVersao }) {
 }
 
 // ---------------------------------------------------------------- custos fixos
+// Uma linha da lista (faixa ou outro custo) que vira formulário ao clicar no lápis.
+// `campos`: [{ k, rotulo, tipo: "month" | "texto" | "valor", opcional }]
+function LinhaEditavel({ item, campos, resumo, aoSalvar, aoApagar }) {
+  const [editando, setEditando] = useState(false);
+  const [f, setF] = useState({});
+  const abrir = () => { setF(Object.fromEntries(campos.map((c) => [c.k, c.tipo === "valor" ? fmt(item[c.k]) : item[c.k] || ""]))); setEditando(true); };
+  const valido = campos.every((c) => c.opcional || (c.tipo === "valor" ? numero(f[c.k]) != null : String(f[c.k] || "").trim()));
+  function salvar(e) {
+    e.preventDefault();
+    if (!valido) return;
+    const novo = { ...item };
+    campos.forEach((c) => { novo[c.k] = c.tipo === "valor" ? numero(f[c.k]) : c.opcional && !f[c.k] ? null : String(f[c.k]).trim(); });
+    delete novo.i;
+    aoSalvar(novo); setEditando(false);
+  }
+  if (!editando) return (
+    <li>{resumo}
+      <span className="rs-acoes">
+        <button type="button" className="btn leve" aria-label="Editar" title="Editar" onClick={abrir}><Lapis /></button>
+        <button type="button" className="btn leve" aria-label="Apagar" title="Apagar" onClick={aoApagar}><Lixo /></button>
+      </span></li>);
+  return (
+    <li className="rs-editando">
+      <form className="rs-edita" onSubmit={salvar} onKeyDown={(e) => e.key === "Escape" && setEditando(false)}>
+        {campos.map((c, n) => (
+          <label key={c.k}>{c.rotulo}
+            <input autoFocus={n === 0} type={c.tipo === "month" ? "month" : "text"} inputMode={c.tipo === "valor" ? "decimal" : undefined}
+              value={f[c.k]} onChange={(e) => setF({ ...f, [c.k]: e.target.value })} placeholder={c.opcional ? "em diante" : undefined} /></label>))}
+        <span className="rs-acoes">
+          <button type="submit" className="btn primario" aria-label="Salvar" title="Salvar" disabled={!valido}><Ok /></button>
+          <button type="button" className="btn leve" aria-label="Cancelar" title="Cancelar" onClick={() => setEditando(false)}><Fechar /></button>
+        </span>
+      </form>
+    </li>);
+}
+const CAMPOS_FAIXA = [{ k: "de", rotulo: "De", tipo: "month" }, { k: "ate", rotulo: "Até", tipo: "month", opcional: true }, { k: "valor", rotulo: "Valor", tipo: "valor" }];
+const CAMPOS_EXTRA = [{ k: "nome", rotulo: "Descrição", tipo: "texto" }, { k: "mes", rotulo: "Mês", tipo: "month" }, { k: "valor", rotulo: "Valor", tipo: "valor" }];
+
 function Categoria({ cat, titulo, faixas, aoMudar }) {
   const [de, setDe] = useState("");
   const [ate, setAte] = useState("");
@@ -136,8 +174,9 @@ function Categoria({ cat, titulo, faixas, aoMudar }) {
       <h3>{titulo || NOME[cat]}</h3>
       {ordem.length ? (
         <ul className="rs-faixas">{ordem.map((f) => (
-          <li key={f.i}><span>{rot(f.de)}{f.ate !== f.de && <> → {f.ate ? rot(f.ate) : "em diante"}</>}</span><b className="num">{brl(f.valor)}</b>
-            <button type="button" className="btn leve" aria-label="Apagar faixa" onClick={() => aoMudar(faixas.filter((_, j) => j !== f.i))}><Lixo /></button></li>))}
+          <LinhaEditavel key={f.i} item={f} campos={CAMPOS_FAIXA}
+            resumo={<><span>{rot(f.de)}{f.ate !== f.de && <> → {f.ate ? rot(f.ate) : "em diante"}</>}</span><b className="num">{brl(f.valor)}</b></>}
+            aoSalvar={(novo) => aoMudar(faixas.map((x, j) => (j === f.i ? novo : x)))} aoApagar={() => aoMudar(faixas.filter((_, j) => j !== f.i))} />))}
         </ul>) : <p className="mudo">Nenhum valor cadastrado.</p>}
       <form className="rs-add" onSubmit={add}>
         <label>De<input type="month" value={de} onChange={(e) => setDe(e.target.value)} required /></label>
@@ -224,8 +263,9 @@ function Extras({ extras, aoMudar }) {
         <p className="mudo">Pagamentos avulsos, como as parcelas do CIM/TLF da prefeitura. Cada um sai como uma linha própria antes do Saldo, só no mês escolhido.</p></div>
       {ordem.length > 0 && (
         <ul className="rs-faixas">{ordem.map((e) => (
-          <li key={e.i}><span>{rot(e.mes)} · {e.nome}</span><b className="num">{brl(e.valor)}</b>
-            <button type="button" className="btn leve" aria-label="Apagar" onClick={() => aoMudar(extras.filter((_, j) => j !== e.i))}><Lixo /></button></li>))}
+          <LinhaEditavel key={e.i} item={e} campos={CAMPOS_EXTRA}
+            resumo={<><span>{rot(e.mes)} · {e.nome}</span><b className="num">{brl(e.valor)}</b></>}
+            aoSalvar={(novo) => aoMudar(extras.map((x, j) => (j === e.i ? novo : x)))} aoApagar={() => aoMudar(extras.filter((_, j) => j !== e.i))} />))}
         </ul>)}
       <form className="rs-add rs-add-extra" onSubmit={add}>
         <label>Descrição<input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="CIM 1ª parcela" required /></label>
