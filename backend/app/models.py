@@ -115,6 +115,42 @@ class Configuracao(Base):
     valor: Mapped[str] = mapped_column(String(200))
 
 
+class ParametroFolha(Base):
+    """Parâmetros da conferência de recibos (valores, faixas de INSS/IRRF, mapa código → regra), em JSON."""
+    __tablename__ = "parametros_folha"
+
+    chave: Mapped[str] = mapped_column(String(60), primary_key=True)
+    valor: Mapped[str] = mapped_column(Text)
+
+
+class Funcionario(Base):
+    """Cadastro para conferir recibos e montar a planilha de pagamento. Entra só pela tela (nunca no seed/repo)."""
+    __tablename__ = "funcionarios"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    nome: Mapped[str] = mapped_column(String(120))
+    codigo_folha: Mapped[str | None] = mapped_column(String(10), unique=True, nullable=True)
+    cargo: Mapped[str] = mapped_column(String(120), default="")
+    salario: Mapped[float | None] = mapped_column(Numeric(12, 2), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="ATIVO")  # ATIVO | AFASTADO
+    forma_pagamento: Mapped[str] = mapped_column(String(20), default="conta")  # conta|dinheiro|pix|cheque|transferencia
+    conta: Mapped[str] = mapped_column(String(40), default="")
+    cpf: Mapped[str] = mapped_column(String(30), default="")
+    chave_pix: Mapped[str] = mapped_column(String(80), default="")
+    agencia: Mapped[str] = mapped_column(String(20), default="")
+    banco_obs: Mapped[str] = mapped_column(String(80), default="")
+    insalubridade: Mapped[bool] = mapped_column(Boolean, default=False)
+    periculosidade: Mapped[bool] = mapped_column(Boolean, default=False)
+    quebra_caixa: Mapped[bool] = mapped_column(Boolean, default=False)
+    tem_passagem: Mapped[bool] = mapped_column(Boolean, default=False)
+    aprendiz: Mapped[bool] = mapped_column(Boolean, default=False)
+    plano_odonto: Mapped[float] = mapped_column(Numeric(10, 2), default=0)
+    plano_saude: Mapped[float] = mapped_column(Numeric(10, 2), default=0)
+    fora_da_folha: Mapped[bool] = mapped_column(Boolean, default=False)  # diretoria, conselho, assessoria (sem recibo)
+    valor_fixo: Mapped[float | None] = mapped_column(Numeric(12, 2), nullable=True)
+    ordem: Mapped[int] = mapped_column(Integer, default=1000)
+
+
 class RaioxMes(Base):
     """Um mês analisado pelo Raio-X do caixa. `dados` guarda o resultado inteiro (JSON): receita, despesas,
     contas de passagem, alertas, picos e estatísticas por item usadas pelo modelo. Meses `antigo` são a base

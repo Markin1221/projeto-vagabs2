@@ -82,3 +82,18 @@ def test_seed_corrige_nome_de_centro_ja_existente(db):
     c.nome = "Posto"; db.commit()           # banco antigo, com o nome errado
     carregar(db)
     assert db.scalar(select(CentroCusto).where(CentroCusto.codigo == "ADM02")).nome == "Coleta"
+
+
+def test_parametros_da_conferencia_de_folha(db):
+    import json
+    from app.models import ParametroFolha
+    from app.seed.carregar import PARAMETROS_FOLHA_PADRAO
+    carregar(db)
+    p = {x.chave: json.loads(x.valor) for x in db.scalars(select(ParametroFolha))}
+    assert p == PARAMETROS_FOLHA_PADRAO
+    assert p["quebra_caixa_valor"] == 140.94 and p["salario_minimo"] == 1621.0
+    assert p["inss_faixas"][0] == [1621.0, 0.075] and p["codigos"]["903"] == "inss"
+    db.get(ParametroFolha, "quebra_caixa_valor").valor = "150.0"
+    db.commit()
+    carregar(db)
+    assert db.get(ParametroFolha, "quebra_caixa_valor").valor == "150.0"  # edição do usuário fica

@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import Base, engine
-from ..models import PagamentoAgendado
+from ..models import PagamentoAgendado, ParametroFolha
 from ..models import CentroCusto, Evento, EventoApelido, ItemDespesa, RegraClassificacao, LinhaQuinzena, RegraQuinzena, Configuracao, RaioxMes
 
 DADOS = Path(__file__).parent / "dados"
@@ -21,6 +21,23 @@ LINHAS_REMOVIDAS = ["estorno_acordo"]
 CONFIG_PADRAO = {"taxa_cooperativa": "1000.00", "taxa_sindicato": "100.00", "conta_quinzena": "12345-6",
                  # débito/crédito das intermunicipais: carro 04xx é do Terminal Tiuma, 11xx do Terminal Ponte
                  "terminais": '{"terminal_tiuma": ["04"], "terminal_ponte": ["11"]}'}
+
+# Conferência de recibos. Só regras gerais: NADA de dado de funcionário aqui (o repositório é público).
+PARAMETROS_FOLHA_PADRAO = {
+    "tolerancia": 0.01, "salario_minimo": 1621.0, "insalubridade_pct": 0.10, "quebra_caixa_valor": 140.94,
+    "periculosidade_pct": 0.30, "adicional_noturno_pct": 0.20, "hora_noturna_min": 52.5, "horas_mes": 220,
+    "passagem_pct": 0.06, "adiantamento_pct": 0.40, "fgts_pct": 0.08, "fgts_aprendiz_pct": 0.02,
+    "inss_faixas": [[1621.0, 0.075], [2902.84, 0.09], [4354.27, 0.12], [8475.55, 0.14]],
+    # [até, alíquota, parcela a deduzir]; None = sem teto
+    "irrf_faixas": [[2259.20, 0, 0], [2826.65, 0.075, 169.44], [3751.05, 0.15, 381.44], [4664.68, 0.225, 662.77], [None, 0.275, 896.0]],
+    "irrf_redutor": {"isento_ate": 5000, "parcial_ate": 7350, "a": 978.62, "b": 0.133145},  # 2026: confirmar com a contadora
+    "irrf_bloqueia": False, "feriados_extras": [],
+    "codigos": {"001": "salario", "005": "decimo_salario", "106": "insalubridade", "020": "periculosidade",
+                "108": "quebra_caixa", "107": "adicional_noturno", "401": "hora_extra_50", "147": "hora_extra_noturna",
+                "420": "repouso", "460": "feriado", "105": "passagem", "606": "adiantamento", "629": "plano_saude",
+                "630": "plano_odonto", "903": "inss", "899": "inss", "608": "primeira_parcela",
+                "626": "info", "639": "info", "599": "info"},
+}
 
 
 def _ler(nome):
@@ -89,6 +106,9 @@ def carregar(db: Session) -> dict:
     for chave, valor in CONFIG_PADRAO.items():
         if db.get(Configuracao, chave) is None:
             db.add(Configuracao(chave=chave, valor=valor))
+    for chave, valor in PARAMETROS_FOLHA_PADRAO.items():
+        if db.get(ParametroFolha, chave) is None:
+            db.add(ParametroFolha(chave=chave, valor=json.dumps(valor)))
     novos["raiox_base"] = carregar_raiox_base(db, commit=False)
     novos["pagamentos"] = carregar_pagamentos_base(db)
     db.commit()

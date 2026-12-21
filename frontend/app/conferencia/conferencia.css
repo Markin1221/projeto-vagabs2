@@ -1,0 +1,98 @@
+/* Conferência da folha (usa as variáveis de cor do globals.css, então segue o tema claro/escuro) */
+.cf-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+.cf-cab h2 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+.cf-cab p { color: var(--tinta-2); margin-top: 2px; }
+.cf-h3 { font-size: 13.5px; font-weight: 600; margin: 18px 0 8px; }
+.cf-correcoes { margin-top: 8px; font-size: 12.5px; }
+
+/* Resumo */
+.cf-resumo { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.cf-resumo > div { background: var(--painel); border: 1px solid var(--linha); border-radius: var(--raio-g); padding: 14px 16px; display: grid; gap: 2px; align-content: start; }
+.cf-resumo span { color: var(--tinta-3); font-size: 12.5px; }
+.cf-resumo b { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; display: flex; align-items: center; }
+.cf-resumo small { color: var(--tinta-3); font-size: 12px; }
+.cf-resumo .ruim { border-color: var(--ruim); background: var(--ruim-suave); }
+.cf-resumo .ruim b { color: var(--ruim); }
+.cf-resumo .aviso { border-color: transparent; background: var(--aviso-suave); }
+.cf-resumo .aviso b { color: var(--aviso); }
+.cf-resumo .ok b { color: var(--ok); }
+.cf-resumo .ok b svg { width: 22px; height: 22px; }
+.cf-cal > div { display: flex; gap: 6px; align-items: center; }
+.cf-cal input { width: 52px; padding: 5px 7px; text-align: center; font-variant-numeric: tabular-nums; }
+
+.cf-aviso { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--raio);
+  background: var(--aviso-suave); color: var(--aviso); margin: 0 0 12px; }
+.cf-aviso select { width: auto; min-width: 240px; }
+.cf-aviso svg { flex: none; }
+
+/* Lista à esquerda, recibo à direita */
+.cf-area { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 20px; padding: 16px; }
+.cf-lista { border-right: 1px solid var(--linha-2); padding-right: 14px; min-width: 0; }
+.cf-lista ul { list-style: none; margin: 0; padding: 0; max-height: 720px; overflow: auto; display: grid; gap: 2px; }
+.cf-lista li button { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; text-align: left; padding: 8px 10px;
+  border: 1px solid transparent; border-radius: var(--raio); background: transparent; color: var(--tinta); }
+.cf-lista li button:hover { background: var(--painel-2); }
+.cf-lista li button.ativa { background: var(--marca-suave); border-color: var(--marca); }
+.cf-nome { font-weight: 500; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-sub { grid-column: 1; font-size: 12px; color: var(--tinta-3); font-variant-numeric: tabular-nums; }
+.cf-lista .selo { grid-row: 1 / 3; grid-column: 2; align-self: center; }
+.cf-vazio { padding: 12px; display: flex; gap: 6px; align-items: center; }
+.cf-filtro { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.cf-filtro button { padding: 4px 11px; border: 1px solid var(--linha); border-radius: 99px; background: var(--painel); color: var(--tinta-2); font-size: 13px; }
+.cf-filtro button.ativa { background: var(--marca); border-color: var(--marca); color: var(--marca-sobre); }
+
+.selo { display: inline-block; font-size: 11.5px; font-weight: 500; padding: 1px 8px; border-radius: 99px; white-space: nowrap;
+  background: var(--painel-2); color: var(--tinta-2); border: 1px solid var(--linha); }
+.selo.ok { background: var(--ok-suave); color: var(--ok); border-color: transparent; }
+.selo.erro { background: var(--ruim-suave); color: var(--ruim); border-color: transparent; }
+.selo.conferir, .selo.sem_cadastro, .selo.sem_regra { background: var(--aviso-suave); color: var(--aviso); border-color: transparent; }
+
+/* Recibo */
+.cf-recibo { min-width: 0; display: grid; gap: 12px; align-content: start; }
+.cf-recibo-cab { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.cf-recibo-cab h3 { font-size: 16px; font-weight: 600; }
+.cf-obs { font-size: 12.5px; color: var(--aviso); margin-top: 4px; }
+.cf-liq { text-align: right; display: grid; }
+.cf-liq span { font-size: 12px; color: var(--tinta-3); }
+.cf-liq b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.cf-duas { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.cf-tabela td:last-child { min-width: 150px; }
+.cf-tabela td { vertical-align: top; }
+.cf-tabela tr.cf-erro td { background: var(--ruim-suave); }
+.cf-tabela tr.cf-erro td.num:nth-child(3) { color: var(--ruim); font-weight: 600; }
+.cf-tabela tr.cf-conferir td, .cf-tabela tr.cf-sem_regra td { background: var(--aviso-suave); }
+.cf-tabela tr.cf-ok td, .cf-tabela tr.cf-info td { color: var(--tinta-2); }
+.cf-ev { display: flex; gap: 6px; align-items: baseline; }
+.cf-ev code { font-size: 11.5px; color: var(--tinta-3); }
+.cf-como { display: block; font-size: 11.5px; color: var(--tinta-3); margin-top: 2px; }
+.cf-acoes { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.btn.mini { padding: 2px 8px; font-size: 12px; }
+.btn.mini.sel { background: var(--marca); border-color: var(--marca); color: var(--marca-sobre); }
+.cf-pdf { display: grid; gap: 8px; position: sticky; top: 12px; }
+.cf-pdf iframe { width: 100%; height: 640px; border: 1px solid var(--linha); border-radius: var(--raio); background: #fff; }
+.cf-pdf .btn { display: none; }
+
+/* Texto e planilha */
+.cf-texto { width: 100%; font: inherit; font-size: 13.5px; line-height: 1.5; padding: 12px 14px; border: 1px solid var(--linha);
+  border-radius: var(--raio); background: var(--painel-2); color: var(--tinta); resize: vertical; }
+.cf-corrigido { margin-top: 16px; display: grid; gap: 6px; }
+.cf-fora { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; }
+.cf-extra { display: grid; grid-template-columns: 1.6fr .9fr .8fr 1.8fr auto; gap: 8px; margin-bottom: 8px; }
+.cf-marcas { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.cf-chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.cf-par { display: flex; gap: 6px; }
+
+@media (max-width: 1500px) {
+  .cf-duas { grid-template-columns: 1fr; }
+  .cf-pdf { position: static; }
+  .cf-pdf iframe { height: 520px; }
+}
+@media (max-width: 760px) {
+  .cf-resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cf-area { grid-template-columns: 1fr; }
+  .cf-lista { border-right: 0; padding-right: 0; border-bottom: 1px solid var(--linha-2); padding-bottom: 10px; }
+  .cf-lista ul { max-height: 260px; }
+  .cf-pdf iframe { display: none; }
+  .cf-pdf .btn { display: inline-flex; }
+  .cf-fora, .cf-extra { grid-template-columns: 1fr; }
+}

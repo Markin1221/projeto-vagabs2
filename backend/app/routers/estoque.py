@@ -8,23 +8,10 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
+from ..nomes import chave_pessoa, nome_pessoa
 from ..models import MovimentoEstoque, PedidoEstoque, ProdutoEstoque, TamanhoEstoque
 
 router = APIRouter(prefix="/estoque", tags=["estoque"])
-
-PARTICULAS = {"da", "de", "do", "das", "dos", "e"}
-
-
-def nome_pessoa(p: str | None) -> str:
-    """'  joão  DA silva ' -> 'João da Silva' (assim a mesma pessoa não aparece duas vezes)."""
-    partes = (p or "").split()
-    return " ".join(w.lower() if i and w.lower() in PARTICULAS else w.capitalize() for i, w in enumerate(partes))
-
-
-def chave_pessoa(p: str | None) -> str:
-    """Para comparar nomes: sem acento, minúsculo e sem 'da/de/do'. 'Joao Silva' == 'João da Silva'."""
-    s = unicodedata.normalize("NFD", p or "").encode("ascii", "ignore").decode().lower()
-    return " ".join(w for w in s.split() if w not in PARTICULAS)
 
 
 def pessoa_canonica(db: Session, p: str | None) -> str:
