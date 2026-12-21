@@ -118,3 +118,24 @@
 @media (max-width: 760px) {
   .cf-liq .btn { display: none; } /* celular não mostra PDF dentro da página: fica o link "Abrir recibo" */
 }
+
+/* Carregamento da conferência */
+.cf-carrega { margin-top: 14px; padding: 16px 18px; border: 1px solid var(--linha); border-radius: var(--raio-g); background: var(--painel-2); display: grid; gap: 12px; }
+.cf-carrega-topo { display: flex; align-items: center; gap: 12px; }
+.cf-carrega-topo > div { flex: 1; min-width: 0; display: grid; }
+.cf-carrega-topo b { font-weight: 600; }
+.cf-carrega-topo small { color: var(--tinta-3); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-carrega-tempo { color: var(--tinta-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+.giro.grande { width: 20px; height: 20px; border-width: 3px; }
+.cf-barra { height: 4px; border-radius: 2px; background: var(--linha); overflow: hidden; position: relative; }
+.cf-barra i { position: absolute; top: 0; bottom: 0; width: 35%; border-radius: 2px; background: var(--marca); animation: cf-vai 1.3s ease-in-out infinite; }
+@keyframes cf-vai { from { left: -35%; } to { left: 100%; } }
+.cf-etapas { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; color: var(--tinta-3); }
+.cf-etapas li { display: flex; align-items: center; gap: 8px; }
+.cf-etapas li span { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--linha); flex: none; }
+.cf-etapas li.atual { color: var(--tinta); font-weight: 500; }
+.cf-etapas li.atual span { border-color: var(--marca); background: var(--marca); }
+.cf-etapas li.feita { color: var(--tinta-2); }
+.cf-etapas li.feita span { border-color: var(--ok); background: var(--ok); }
+.cf-resultado { display: grid; gap: 18px; transition: opacity .2s; }
+.cf-resultado.refazendo { opacity: .45; pointer-events: none; }

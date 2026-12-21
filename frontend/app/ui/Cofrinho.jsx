@@ -66,15 +66,15 @@ export default function Cofrinho() {
       const fenda = add(new THREE.BoxGeometry(22, 3, 6), escuro, 0, 30.2, 0, corpo);
       const rabo = new THREE.Group(); rabo.position.set(0, -1, -33); corpo.add(rabo); const argola = add(new THREE.TorusGeometry(4.5, 1.4, 8, 18), corM, 0, 0, 0, rabo);
       const pernas = [];
-      for (const [x, z] of [[-16, 14], [16, 14], [-16, -14], [16, -14]]) { const g = new THREE.Group(); g.position.set(x, 22, z); pet.add(g); add(new THREE.CylinderGeometry(6, 5.5, 16, 14), corM, 0, -8, 0, g); pernas.push(g); }
+      for (const [x, z] of [[-16, 14], [16, 14], [-16, -14], [16, -14]]) { const g = new THREE.Group(); g.position.set(x, 22, z); pet.add(g); add(new THREE.CylinderGeometry(7.2, 6.6, 13, 16), corM, 0, -6.5, 0, g); add(new THREE.CylinderGeometry(6.8, 7, 3.2, 16), std(0xe0708f, 0.5, 0), 0, -12.6, 0, g); pernas.push(g); }
       // ---- rosto ----
       const olhos = [], sobr = [];
       for (const s of [-1, 1]) {
         const g = new THREE.Group(); g.position.set(s * 13, 9, 29.5); corpo.add(g);
-        const globo = add(new THREE.SphereGeometry(6.6, 18, 14), branco, 0, 0, 0, g);
-        const pup = add(new THREE.SphereGeometry(3.4, 12, 10), escuro, 0, 0, 4.7, g);
+        const globo = add(new THREE.SphereGeometry(5.6, 20, 14), branco, 0, 0, 0, g);
+        const pup = add(new THREE.SphereGeometry(3.2, 14, 10), escuro, 0, 0, 3.9, g);
         olhos.push({ g, globo, pup });
-        const b = add(new THREE.BoxGeometry(11, 2.4, 2), escuro, s * 13, 19, 30.5, corpo); sobr.push({ b, s });
+        const b = add(new THREE.BoxGeometry(9, 1.6, 1.6), escuro, s * 13, 18, 30.5, corpo); sobr.push({ b, s });
         const bochecha = add(new THREE.SphereGeometry(4.6, 12, 8), std(0xff6f91, 0.7, 0), s * 24, -3, 22, corpo); bochecha.scale.z = 0.3; bochecha.visible = false; olhos[olhos.length - 1].bochecha = bochecha;
       }
       const curva = (cy, ey) => new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(-7, ey, 0), new THREE.Vector3(0, cy, 0), new THREE.Vector3(7, ey, 0)), 10, 1.15, 6);

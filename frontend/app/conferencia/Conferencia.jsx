@@ -26,6 +26,29 @@ function statusNaTela(f, marcas) {
   return st.includes("conferir") || st.includes("sem_regra") ? "conferir" : "ok";
 }
 
+const ETAPAS = ["Lendo o PDF", "Separando os recibos", "Conferindo cada item com o cadastro", "Montando o resumo"];
+
+// A API não informa o andamento, então as etapas são só uma estimativa pelo tempo; o contador de segundos é real.
+export function Carregando({ arquivo, refazendo }) {
+  const [seg, setSeg] = useState(0);
+  useEffect(() => { const t = setInterval(() => setSeg((s) => s + 1), 1000); return () => clearInterval(t); }, []);
+  const etapa = Math.min(ETAPAS.length - 1, Math.floor(seg / 4));
+  return (
+    <div className="cf-carrega" role="status" aria-live="polite">
+      <div className="cf-carrega-topo">
+        <span className="giro grande" aria-hidden="true" />
+        <div><b>{refazendo ? "Conferindo de novo" : "Conferindo os recibos"}</b>{arquivo && <small>{arquivo}</small>}</div>
+        <span className="cf-carrega-tempo">{seg}s</span>
+      </div>
+      <div className="cf-barra" aria-hidden="true"><i /></div>
+      <ol className="cf-etapas">
+        {ETAPAS.map((e, i) => <li key={e} className={i < etapa ? "feita" : i === etapa ? "atual" : ""}><span aria-hidden="true" />{e}</li>)}
+      </ol>
+      {seg >= 20 && <small className="mudo">PDFs grandes demoram mais. Pode deixar esta aba aberta.</small>}
+    </div>
+  );
+}
+
 export default function Conferencia() {
   const [arquivos, setArquivos] = useState([]);
   const [urls, setUrls] = useState([]);
@@ -175,11 +198,11 @@ export default function Conferencia() {
         <Soltar rotulo="Escolha o PDF dos recibos" aceita=".pdf" arquivo={arquivos[0]} aoEscolher={novoPdf} />
         {arquivos.length > 1 && <p className="mudo cf-correcoes">+ {arquivos.length - 1} PDF(s) de correção: {arquivos.slice(1).map((a) => a.name).join(", ")}</p>}
         {res?.avisos?.map((a) => <div key={a} className="cf-aviso" role="alert" style={{ marginTop: 12 }}><Alerta /><span>{a}</span></div>)}
-        {lendo && <p className="mudo" role="status" style={{ marginTop: 12 }}><span className="giro" /> Conferindo…</p>}
+        {lendo && <Carregando arquivo={arquivos[arquivos.length - 1]?.name} refazendo={!!res} />}
       </section>
 
       {res && (
-        <>
+        <div className={"cf-resultado" + (lendo ? " refazendo" : "")} aria-busy={lendo}>
           <div className="cf-resumo">
             <div><span>{TIPO[res.tipo]}</span><b>{res.competencia}</b><small>{lista.length} recibos</small></div>
             <div className={totais.erro ? "ruim" : "ok"}><span>Com erro</span><b>{totais.erro || <Ok />}</b></div>
@@ -252,7 +275,7 @@ export default function Conferencia() {
               </div>))}
             <button type="button" className="btn leve" onClick={() => setExtras([...extras, { nome: "", forma: "dinheiro", valor: "", obs: "", status: "ATIVO" }])}><Mais />Adicionar linha</button>
           </section>
-        </>)}
+        </div>)}
 
       {confirmar && (
         <Modal titulo="A folha ainda tem erros" onClose={() => setConfirmar(false)}

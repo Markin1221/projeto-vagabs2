@@ -177,3 +177,39 @@
   html body .lateral { padding-bottom: env(safe-area-inset-bottom); }
 }
 .bicho:has(.bicho-painel) .bicho-balao { display: none; }
+
+/* ---------- Acabamento geral ---------- */
+/* Texto um pouco maior e mais respirado; títulos com hierarquia clara */
+:root[data-v="2"] body { font-size: 15px; line-height: 1.55; }
+:root[data-v="2"] .topo { padding-top: 32px; padding-bottom: 8px; }
+:root[data-v="2"] .topo h1 { font-size: 26px; letter-spacing: -.02em; }
+:root[data-v="2"] .topo p { font-size: 15px; max-width: 72ch; }
+:root[data-v="2"] main { gap: 20px; padding-top: 20px; }
+:root[data-v="2"] .painel { padding: 24px 28px; }
+:root[data-v="2"] .painel-cab h2, :root[data-v="2"] .colapso-cab h2, :root[data-v="2"] .cf-cab h2 { font-size: 18px; letter-spacing: -.01em; }
+:root[data-v="2"] .painel-cab p, :root[data-v="2"] .cf-cab p { color: var(--tinta-3); }
+:root[data-v="2"] .tabela td { font-size: 14px; }
+:root[data-v="2"] .tabela th { font-size: 12.5px; background: var(--painel-2); }
+
+/* Menu lateral: item ativo igual nos dois temas, sem anel */
+:root[data-v="2"] .lateral button { font-size: 14.5px; }
+:root[data-v="2"] .lateral button.ativa,
+:root[data-v="2"][data-theme="dark"] .lateral button.ativa { background: var(--marca-suave); color: var(--marca); box-shadow: none; font-weight: 600; }
+:root[data-v="2"][data-theme="dark"] .lateral button.ativa { color: var(--marca-2); }
+
+/* "Como usar": ajuda discreta, não disputa com a ferramenta */
+:root[data-v="2"] .dica { border: 1px solid var(--linha); border-left-width: 1px; background: transparent; border-radius: var(--raio-g); box-shadow: none; }
+:root[data-v="2"] .dica-cab { padding: 11px 18px; border-radius: var(--raio-g); }
+:root[data-v="2"] .dica-cab h3 { font-size: 14px; font-weight: 500; color: var(--tinta-2); }
+:root[data-v="2"] .dica li { font-size: 14px; }
+
+/* Números de resumo em destaque */
+:root[data-v="2"] .est-numero b, :root[data-v="2"] .cf-resumo b { font-size: 28px; letter-spacing: -.02em; }
+:root[data-v="2"] .est-numero, :root[data-v="2"] .cf-resumo > div { padding: 16px 18px; }
+:root[data-v="2"] .est-numero small, :root[data-v="2"] .cf-resumo span { font-size: 13px; }
+
+/* Botão primário e foco */
+:root[data-v="2"] .btn { font-size: 14px; padding: 7px 14px; }
+:root[data-v="2"] .btn.primario { font-weight: 600; }
+:root[data-v="2"] .painel.colapso { padding: 0; }
+:root[data-v="2"] .lateral button, :root[data-v="2"] .lateral button .nome { font-size: 14px; white-space: nowrap; }

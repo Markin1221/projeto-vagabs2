@@ -32,7 +32,7 @@ export default function Mascote({ linha }) {
 
       const mundo = new THREE.Group(); mundo.rotation.x = 0.36; cenaTHREE.add(mundo);
       const std = (c, r = 0.55, m = 0.04) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-      const corpoM = std(0x0b6b4f), branco = std(0xf4f6f8, 0.6, 0), vidro = std(0x101a24, 0.25, 0.3), preto = std(0x1b232c, 0.7, 0), amarelo = new THREE.MeshStandardMaterial({ color: 0xffd34d, emissive: 0xffb300, emissiveIntensity: 0.6 });
+      const corpoM = std(0x0b6b4f), branco = std(0xf4f6f8, 0.6, 0), vidro = std(0x1c2f40, 0.18, 0.35), parabrisa = std(0x6f93aa, 0.12, 0.2), cinza = std(0x2a343e, 0.6, 0.1), preto = std(0x1b232c, 0.7, 0), amarelo = new THREE.MeshStandardMaterial({ color: 0xffd34d, emissive: 0xffb300, emissiveIntensity: 0.6 });
 
       // ---------- o ônibus ----------
       const onibus = new THREE.Group(); mundo.add(onibus);
@@ -45,17 +45,17 @@ export default function Mascote({ linha }) {
         for (const x of [-30, -10, 10, 30]) add(new THREE.PlaneGeometry(15, 13), vidro, x, 38, s * 23.15).rotation.y = s > 0 ? 0 : Math.PI;
         add(new THREE.SphereGeometry(3.4, 14, 10), amarelo, 45.2, 15, s * 16);
       }
-      add(new THREE.BoxGeometry(1.2, 25, 40), vidro, 46.1, 38, 0);
-      add(new THREE.BoxGeometry(4, 5, 46.4), preto, 45.6, 9.5, 0);
-      add(new THREE.BoxGeometry(4, 5, 46.4), preto, -45.6, 9.5, 0);
-      add(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(46.7, 24.5, -8), new THREE.Vector3(46.7, 17, 0), new THREE.Vector3(46.7, 24.5, 8)), 12, 1.2, 6), preto, 0, 0, 0);
+      add(new RoundedBoxGeometry(1.6, 24, 40, 2, 0.7), parabrisa, 46.1, 38, 0);
+      add(new RoundedBoxGeometry(4, 5, 40, 2, 1.8), cinza, 45.4, 10, 0);
+      add(new RoundedBoxGeometry(4, 5, 40, 2, 1.8), cinza, -45.4, 10, 0);
+      add(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(47.2, 27, -7), new THREE.Vector3(47.2, 21.5, 0), new THREE.Vector3(47.2, 27, 7)), 12, 1.2, 6), preto, 0, 0, 0);
       // olhos
       const olhos = [];
       for (const s of [-1, 1]) {
-        const pivo = new THREE.Group(); pivo.position.set(46.8, 40, s * 10); inc.add(pivo);
-        const globo = new THREE.Mesh(new THREE.SphereGeometry(8.6, 20, 14), std(0xffffff, 0.35, 0)); pivo.add(globo);
+        const pivo = new THREE.Group(); pivo.position.set(47.2, 40, s * 9.2); inc.add(pivo);
+        const globo = new THREE.Mesh(new THREE.SphereGeometry(6.4, 22, 16), std(0xffffff, 0.3, 0)); pivo.add(globo);
         const pupilaPivo = new THREE.Group(); pivo.add(pupilaPivo);
-        const pupila = new THREE.Mesh(new THREE.SphereGeometry(4.3, 14, 10), std(0x0a0f14, 0.3, 0)); pupila.position.set(6.6, 0, 0); pupilaPivo.add(pupila);
+        const pupila = new THREE.Mesh(new THREE.SphereGeometry(3.3, 16, 12), std(0x0a0f14, 0.25, 0)); pupila.position.set(4.9, 0, 0); pupilaPivo.add(pupila);
         olhos.push({ globo, pupilaPivo });
       }
       // rodas
@@ -80,7 +80,7 @@ export default function Mascote({ linha }) {
           for (let i = 0; i < 4; i++) { const f = add(new THREE.BoxGeometry(30, 2.4, 22), branco, -8 + (i % 2) * 2, 1.4 + i * 2.7, (i - 1.5) * 1.2, p); f.rotation.y = (i - 1.5) * 0.12; }
           add(new THREE.BoxGeometry(31, 1.2, 4), std(0xd9453b), -8, 6.4, 0, p);
           const voa = add(new THREE.PlaneGeometry(13, 17), new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide }), 14, 16, 0, p);
-          upd = (t, b) => { const w = t * (b ? 6 : 1.8); voa.position.set(14 + Math.sin(w) * 7, 15 + Math.abs(Math.sin(w * 0.9)) * 6, 0); voa.rotation.set(Math.sin(w) * 0.6, w, 0.3); };
+          upd = (t, b) => { const w = t * (b ? 6 : 1.8); voa.position.set(14 + Math.sin(w) * 3, 11 + Math.abs(Math.sin(w * 0.9)) * 3, 0); voa.rotation.set(-1.25, Math.sin(w) * 0.25, 0.08); };
         } else if (tipo === "quinzena") {
           const ouro = std(0xf2b01e, 0.3, 0.7);
           for (let i = 0; i < 5; i++) add(new THREE.CylinderGeometry(7, 7, 2.6, 18), ouro, -10, 1.4 + i * 2.8, 0, p);
@@ -122,7 +122,7 @@ export default function Mascote({ linha }) {
         W = innerWidth; esc = W <= 720 ? 0.9 : 1.45; H = W <= 720 ? 150 : 196;
         renderer.setSize(W, H, false); renderer.domElement.style.width = W + "px"; renderer.domElement.style.height = H + "px";
         camera.left = 0; camera.right = W; camera.top = H; camera.bottom = 0; camera.updateProjectionMatrix();
-        onibus.scale.setScalar(esc); mundo.position.y = 14;
+        onibus.scale.setScalar(esc); mundo.position.y = 20;
       }
       medir();
       function recolorir() {
