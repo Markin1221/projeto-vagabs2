@@ -1,6 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fmt } from "../lib";
+import { Fechar, Chevron, Olho } from "../ui/Icones";
+import { chaveMarca, valorCerto } from "./numero";
 
 const SITUACAO = { ok: "Certo", erro: "Errado", conferir: "Conferir", info: "Informativo", sem_regra: "Sem regra" };
 const CAMPO = { salario: "salário", plano_odonto: "plano odontológico", plano_saude: "plano de saúde" };
@@ -8,20 +10,94 @@ const CAMPO = { salario: "salário", plano_odonto: "plano odontológico", plano_
 const semAcento = (s) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/\s+/)
   .filter((w) => w && !["da", "de", "do", "das", "dos", "e"].includes(w)).join(" ");
 
-export const chaveMarca = (codigo, c) => `${codigo}|${c.codigo || ""}|${c.item}`;
-
 function refTexto(e) {
   if (e?.referencia == null) return "";
   return e.referencia.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 }
 
-// Um funcionário: a conta de cada evento (no PDF × esperado) e, ao lado, a página dele no PDF.
-export default function Recibo({ f, url, funcs, marcas, aoMarcar, aoAtualizarCadastro, aoVincular }) {
-  const [vinculo, setVinculo] = useState("");
+// Tabela "no PDF × esperado". Toda linha pode ser marcada como certa ou como errada, mesmo as que o sistema achou
+// certas; ao marcar como errada, ela digita o valor certo e ele vai para o texto da contadora.
+function Tabela({ f, marcas, aoMarcar, aoDigitar, aoAtualizarCadastro }) {
   const r = f.recibo;
   const eventoDe = (c) => r.eventos.find((e) => e.codigo === c.codigo && e.descricao === c.item);
+  return (
+    <div className="tabela-rolo"><table className="tabela cf-tabela">
+      <thead><tr><th>Evento</th><th className="d">Ref.</th><th className="d">No PDF</th><th className="d">Esperado</th><th>Situação</th></tr></thead>
+      <tbody>{f.checagens.map((c, i) => {
+        const m = marcas[chaveMarca(f.codigo, c)];
+        const st = m?.tipo === "erro" ? "erro" : m?.tipo === "certo" ? "ok" : c.status;
+        const esperado = c.esperado ?? c.sugestao;
+        const certo = valorCerto(c, m);
+        return (
+          <tr key={i} className={"cf-" + st}>
+            <td><span className="cf-ev">{c.codigo && <code>{c.codigo}</code>}{c.item}</span>
+              {c.como && <small className="cf-como">{c.como}</small>}</td>
+            <td className="d num">{refTexto(eventoDe(c))}</td>
+            <td className="d num">{c.no_pdf == null ? <span className="mudo">falta</span> : fmt(c.no_pdf)}</td>
+            <td className="d num">{esperado == null ? "—" : <>{fmt(esperado)}{c.esperado == null && <small className="mudo"> sugestão</small>}</>}</td>
+            <td>
+              <span className={"selo " + st}>{m ? (m.tipo === "erro" ? "Marcado como erro" : "Marcado como certo") : SITUACAO[c.status]}</span>
+              <div className="cf-acoes">
+                <button type="button" className={"btn mini" + (m?.tipo === "certo" ? " sel" : "")} aria-pressed={m?.tipo === "certo"}
+                  onClick={() => aoMarcar(f, c, "certo")}>Está certo</button>
+                <button type="button" className={"btn mini" + (m?.tipo === "erro" ? " sel" : "")} aria-pressed={m?.tipo === "erro"}
+                  onClick={() => aoMarcar(f, c, "erro")}>Está errado</button>
+                {c.campo && c.status !== "ok" && f.funcionario_id && c.valor_pdf_cadastro != null && (
+                  <button type="button" className="btn mini" title={`Grava ${fmt(c.valor_pdf_cadastro)} como ${CAMPO[c.campo]} no cadastro`}
+                    onClick={() => aoAtualizarCadastro(f, c)}>PDF está certo: atualizar cadastro</button>)}
+              </div>
+              {m?.tipo === "erro" && (
+                <label className="cf-certo">Valor certo
+                  <input inputMode="decimal" value={m.valor} placeholder="ex.: 1.234,56" aria-invalid={!Number.isFinite(certo)}
+                    onChange={(e) => aoDigitar(f, c, e.target.value)} /></label>)}
+            </td>
+          </tr>);
+      })}</tbody>
+    </table></div>
+  );
+}
+
+// Tela cheia: o recibo grande à esquerda e a conta à direita, com Anterior/Próximo, para conferir sem imprimir.
+function Grande({ f, url, pagina, posicao, aoAndar, onClose, ...tabela }) {
+  const acoes = useRef({}); // as funções mudam a cada render; o atalho de teclado lê sempre a atual
+  acoes.current = { aoAndar, onClose };
+  useEffect(() => {
+    const tecla = (e) => {
+      if (e.key === "Escape") acoes.current.onClose();
+      if (e.target.tagName === "INPUT") return;
+      if (e.key === "ArrowRight" || e.key === "PageDown") acoes.current.aoAndar(1);
+      if (e.key === "ArrowLeft" || e.key === "PageUp") acoes.current.aoAndar(-1);
+    };
+    document.addEventListener("keydown", tecla);
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", tecla); document.body.style.overflow = ""; };
+  }, []);
+  return (
+    <div className="cf-grande" role="dialog" aria-modal="true" aria-label={`Recibo de ${f.nome}`}>
+      <header>
+        <div><b>{f.nome}</b><span className="mudo"> · líquido R$ {fmt(f.recibo.liquido)} · {posicao}</span></div>
+        <div className="cf-grande-nav">
+          <button type="button" className="btn" onClick={() => aoAndar(-1)}><Chevron style={{ transform: "rotate(180deg)" }} />Anterior</button>
+          <button type="button" className="btn" onClick={() => aoAndar(1)}>Próximo<Chevron /></button>
+          <button type="button" className="icone" onClick={onClose} aria-label="Fechar"><Fechar /></button>
+        </div>
+      </header>
+      <div className="cf-grande-corpo">
+        <iframe title={`Recibo de ${f.nome}`} src={`${url}#page=${pagina}&zoom=page-width`} key={url + pagina} />
+        <div className="cf-grande-conta"><Tabela f={f} {...tabela} /></div>
+      </div>
+    </div>
+  );
+}
+
+// Um funcionário: a conta de cada evento (no PDF × esperado) e, ao lado, a página dele no PDF.
+export default function Recibo({ f, url, funcs, marcas, aoMarcar, aoDigitar, aoAtualizarCadastro, aoVincular, aoAndar, posicao }) {
+  const [vinculo, setVinculo] = useState("");
+  const [grande, setGrande] = useState(false);
+  const r = f.recibo;
   const livres = funcs.filter((x) => !x.codigo_folha && !x.fora_da_folha);
   const pagina = (r.pagina ?? 0) + 1;
+  const tabela = { marcas, aoMarcar, aoDigitar, aoAtualizarCadastro };
 
   return (
     <div className="cf-recibo">
@@ -31,7 +107,8 @@ export default function Recibo({ f, url, funcs, marcas, aoMarcar, aoAtualizarCad
           {semAcento(r.nome) !== semAcento(f.nome) && f.funcionario_id && (
             <p className="cf-obs">No PDF: <b>{r.nome}</b>. Confira se é a mesma pessoa do cadastro (a conta e o CPF dela vão para a planilha).</p>)}
           {r.obs && <p className="cf-obs">{r.obs}</p>}</div>
-        <div className="cf-liq"><span>Líquido</span><b>R$ {fmt(r.liquido)}</b></div>
+        <div className="cf-liq"><span>Líquido</span><b>R$ {fmt(r.liquido)}</b>
+          {url && <button type="button" className="btn primario" onClick={() => setGrande(true)}><Olho />Ver recibo grande</button>}</div>
       </div>
 
       {!f.funcionario_id && (
@@ -44,40 +121,14 @@ export default function Recibo({ f, url, funcs, marcas, aoMarcar, aoAtualizarCad
         </div>)}
 
       <div className="cf-duas">
-        <div className="tabela-rolo"><table className="tabela cf-tabela">
-          <thead><tr><th>Evento</th><th className="d">Ref.</th><th className="d">No PDF</th><th className="d">Esperado</th><th>Situação</th></tr></thead>
-          <tbody>{f.checagens.map((c, i) => {
-            const m = marcas[chaveMarca(f.codigo, c)];
-            const st = m === "erro" ? "erro" : m === "certo" ? "ok" : c.status;
-            const esperado = c.esperado ?? c.sugestao;
-            return (
-              <tr key={i} className={"cf-" + st}>
-                <td><span className="cf-ev">{c.codigo && <code>{c.codigo}</code>}{c.item}</span>
-                  {c.como && <small className="cf-como">{c.como}</small>}</td>
-                <td className="d num">{refTexto(eventoDe(c))}</td>
-                <td className="d num">{c.no_pdf == null ? <span className="mudo">falta</span> : fmt(c.no_pdf)}</td>
-                <td className="d num">{esperado == null ? "—" : <>{fmt(esperado)}{c.esperado == null && <small className="mudo"> sugestão</small>}</>}</td>
-                <td>
-                  <span className={"selo " + st}>{m ? (m === "erro" ? "Marcado como erro" : "Marcado como certo") : SITUACAO[c.status]}</span>
-                  <div className="cf-acoes">
-                    {(c.status === "conferir" || m) && <>
-                      <button type="button" className={"btn mini" + (m === "certo" ? " sel" : "")} onClick={() => aoMarcar(f, c, "certo")}>Está certo</button>
-                      <button type="button" className={"btn mini" + (m === "erro" ? " sel" : "")} disabled={esperado == null}
-                        title={esperado == null ? "Sem valor sugerido para mandar à contadora" : ""} onClick={() => aoMarcar(f, c, "erro")}>É erro</button></>}
-                    {c.campo && c.status !== "ok" && f.funcionario_id && c.valor_pdf_cadastro != null && (
-                      <button type="button" className="btn mini" title={`Grava ${fmt(c.valor_pdf_cadastro)} como ${CAMPO[c.campo]} no cadastro`}
-                        onClick={() => aoAtualizarCadastro(f, c)}>PDF está certo: atualizar cadastro</button>)}
-                  </div>
-                </td>
-              </tr>);
-          })}</tbody>
-        </table></div>
+        <Tabela f={f} {...tabela} />
         {url && (
           <div className="cf-pdf">
             <iframe title={`Recibo de ${f.nome}`} src={`${url}#page=${pagina}&view=FitH`} key={url + pagina} />
             <a className="btn" href={`${url}#page=${pagina}`} target="_blank" rel="noreferrer">Abrir recibo (página {pagina})</a>
           </div>)}
       </div>
+      {grande && url && <Grande f={f} url={url} pagina={pagina} posicao={posicao} aoAndar={aoAndar} onClose={() => setGrande(false)} {...tabela} />}
     </div>
   );
 }

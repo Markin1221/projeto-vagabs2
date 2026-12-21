@@ -4,28 +4,22 @@ import Dica from "../ui/Dica";
 import Soltar from "../ui/Soltar";
 import Modal from "../ui/Modal";
 import { Baixar, Ok, Alerta, Engrenagem, Mais, Lixo } from "../ui/Icones";
-import Recibo, { chaveMarca } from "./Recibo";
+import Recibo from "./Recibo";
+import { chaveMarca, numeroBR, valorCerto } from "./numero";
 import Cadastro from "./Cadastro";
 import { API, api, autFetch, fmt, mensagemDeErro } from "../lib";
 import "./conferencia.css";
 
 const SELO = { ok: "Certo", erro: "Com erro", conferir: "Conferir", sem_cadastro: "Sem cadastro" };
 const TIPO = { mensal: "Folha do mês", "13_1": "1ª parcela do 13º", "13_2": "2ª parcela do 13º" };
-// "1.234,56" → 1234.56 ; "5.313" → 5313 ; "1200.5" → 1200.5 ; vazio → null ; inválido → NaN
-export function numeroBR(v) {
-  const s = String(v ?? "").trim().replace(/\s|R\$/g, "");
-  if (!s) return null;
-  if (s.includes(",")) return Number(s.replace(/\./g, "").replace(",", "."));
-  if (/^\d{1,3}(\.\d{3})+$/.test(s)) return Number(s.replace(/\./g, ""));
-  return Number(s);
-}
+const fmtValor = (v) => (v == null ? "" : fmt(v));
 const FORMAS = [["conta", "Conta"], ["dinheiro", "Dinheiro"], ["pix", "PIX"], ["cheque", "Cheque"], ["transferencia", "Transferência"]];
 
 // Status do funcionário levando em conta o que a pessoa marcou na tela ("está certo" / "é erro").
 function statusNaTela(f, marcas) {
   const st = f.checagens.map((c) => {
     const m = marcas[chaveMarca(f.codigo, c)];
-    return m === "erro" ? "erro" : m === "certo" && c.status === "conferir" ? "ok" : c.status;
+    return m?.tipo === "erro" ? "erro" : m?.tipo === "certo" ? "ok" : c.status;
   });
   if (!f.funcionario_id) return "sem_cadastro"; // vem antes do erro, como no servidor: a tela mostra o vincular/criar
   if (st.includes("erro")) return "erro";
@@ -40,7 +34,7 @@ export default function Conferencia() {
   const [lendo, setLendo] = useState(false);
   const [sel, setSel] = useState(null);
   const [filtro, setFiltro] = useState("problema");
-  const [marcas, setMarcas] = useState({}); // {codigo|evento|item: "certo" | "erro"}
+  const [marcas, setMarcas] = useState({}); // {codigo|evento|item: {tipo: "certo" | "erro", valor}}
   const [cal, setCal] = useState(null); // dias úteis / dom+fer digitados (só folha do mês)
   const [funcs, setFuncs] = useState([]);
   const [extras, setExtras] = useState([]);
@@ -93,11 +87,13 @@ export default function Conferencia() {
   const visiveis = filtro === "problema" ? comStatus.filter((f) => f.st !== "ok") : comStatus;
   const atual = comStatus.find((f) => f.codigo === sel);
 
-  // texto da contadora: erros + o que foi marcado como erro na tela (menos o que foi marcado como certo)
-  const itensErro = useMemo(() => lista.flatMap((f) => f.checagens.filter((c) => {
+  // texto da contadora: erros + o que ela marcou como erro na tela (com o valor que ela digitou), menos o que marcou como certo
+  const todosErros = useMemo(() => lista.flatMap((f) => f.checagens.filter((c) => {
     const m = marcas[chaveMarca(f.codigo, c)];
-    return m === "erro" || (c.status === "erro" && m !== "certo");
-  }).map((c) => ({ nome: f.nome, item: c.item, no_pdf: c.no_pdf, esperado: c.esperado ?? c.sugestao }))), [lista, marcas]);
+    return m?.tipo === "erro" || (c.status === "erro" && m?.tipo !== "certo");
+  }).map((c) => ({ nome: f.nome, item: c.item, no_pdf: c.no_pdf, esperado: valorCerto(c, marcas[chaveMarca(f.codigo, c)]) }))), [lista, marcas]);
+  const itensErro = todosErros.filter((i) => Number.isFinite(i.esperado));
+  const semValor = todosErros.length - itensErro.length;
   useEffect(() => {
     if (!res) { setTexto(""); return; }
     api("/conferencia-folha/texto", { method: "POST", body: JSON.stringify({ itens: itensErro, tipo: res.tipo, competencia: res.competencia }) })
@@ -119,7 +115,12 @@ export default function Conferencia() {
   });
   const vincular = (f, funcionario_id) => acao(() => api("/conferencia-folha/vincular", { method: "POST", body: JSON.stringify({
     codigo_folha: f.codigo, nome_pdf: f.recibo.nome, funcionario_id, salario: f.recibo.salario_base, cargo: f.recibo.cargo }) }));
-  const marcar = (f, c, v) => setMarcas((m) => { const k = chaveMarca(f.codigo, c); const n = { ...m }; if (n[k] === v) delete n[k]; else n[k] = v; return n; });
+  const marcar = (f, c, tipo) => setMarcas((m) => {
+    const k = chaveMarca(f.codigo, c); const n = { ...m };
+    if (n[k]?.tipo === tipo) delete n[k]; else n[k] = { tipo, valor: tipo === "erro" ? fmtValor(c.esperado ?? c.sugestao) : "" };
+    return n;
+  });
+  const digitarValor = (f, c, valor) => setMarcas((m) => ({ ...m, [chaveMarca(f.codigo, c)]: { tipo: "erro", valor } }));
 
   async function copiar() {
     try { await navigator.clipboard.writeText(texto); setCopiado(true); setTimeout(() => setCopiado(false), 1800); } catch { setErro("Não consegui copiar. Selecione o texto e copie com Ctrl+C."); }
@@ -140,12 +141,15 @@ export default function Conferencia() {
     const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = nome; a.click();
   }
 
+  function andar(passo) {
+    const i = visiveis.findIndex((f) => f.codigo === sel);
+    const prox = visiveis[Math.max(0, Math.min(visiveis.length - 1, i + passo))];
+    if (prox) setSel(prox.codigo);
+  }
   function teclas(e) {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
-    const i = visiveis.findIndex((f) => f.codigo === sel);
-    const prox = visiveis[Math.max(0, Math.min(visiveis.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
-    if (prox) setSel(prox.codigo);
+    andar(e.key === "ArrowDown" ? 1 : -1);
   }
 
   const semRecibo = funcs.filter((f) => f.fora_da_folha);
@@ -209,12 +213,14 @@ export default function Conferencia() {
               </ul>
             </div>
             {atual && <Recibo f={atual} url={urls[atual.recibo.arquivo ?? 0]} funcs={funcs} marcas={marcas} aoMarcar={marcar}
-              aoAtualizarCadastro={atualizarCadastro} aoVincular={vincular} />}
+              aoDigitar={digitarValor} aoAtualizarCadastro={atualizarCadastro} aoVincular={vincular}
+              aoAndar={(passo) => andar(passo)} posicao={`${visiveis.findIndex((f) => f.codigo === sel) + 1} de ${visiveis.length}`} />}
           </section>
 
           <section className="painel">
             <div className="cf-cab"><div><h2>Texto para a contadora</h2>
-              <p>{texto ? `${itensErro.length} ponto(s) para corrigir.` : "Nenhum erro para mandar."}</p></div>
+              <p>{texto ? `${itensErro.length} ponto(s) para corrigir.` : "Nenhum erro para mandar."}
+                {semValor > 0 && <span className="msg ruim"> {semValor} item(ns) marcado(s) como erro sem o valor certo: digite o valor para entrar no texto.</span>}</p></div>
               {texto && <button type="button" className="btn primario" onClick={copiar}>{copiado ? <><Ok />Copiado</> : "Copiar texto"}</button>}</div>
             {texto && <textarea className="cf-texto" readOnly value={texto} rows={Math.min(14, texto.split("\n").length + 1)} />}
             <div className="cf-corrigido">

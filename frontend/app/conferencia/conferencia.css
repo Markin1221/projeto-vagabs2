@@ -56,7 +56,7 @@
 .cf-liq span { font-size: 12px; color: var(--tinta-3); }
 .cf-liq b { font-size: 18px; font-variant-numeric: tabular-nums; }
 .cf-duas { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-.cf-tabela td:last-child { min-width: 150px; }
+.cf-tabela td:last-child { min-width: 215px; }
 .cf-tabela td { vertical-align: top; }
 .cf-tabela tr.cf-erro td { background: var(--ruim-suave); }
 .cf-tabela tr.cf-erro td.num:nth-child(3) { color: var(--ruim); font-weight: 600; }
@@ -95,4 +95,26 @@
   .cf-pdf iframe { display: none; }
   .cf-pdf .btn { display: inline-flex; }
   .cf-fora, .cf-extra { grid-template-columns: 1fr; }
+}
+
+/* Valor certo digitado quando ela marca "Está errado" */
+.cf-certo { margin-top: 6px; max-width: 150px; font-size: 12px; }
+.cf-certo input { padding: 4px 7px; font-variant-numeric: tabular-nums; }
+.cf-certo input[aria-invalid="true"] { border-color: var(--ruim); }
+.cf-liq .btn { margin-top: 8px; }
+
+/* Recibo grande (tela cheia) */
+.cf-grande { position: fixed; inset: 0; z-index: 200; background: var(--bg); display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.cf-grande > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px;
+  background: var(--painel); border-bottom: 1px solid var(--linha); flex-wrap: wrap; }
+.cf-grande-nav { display: flex; gap: 8px; align-items: center; }
+.cf-grande-corpo { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(380px, 1fr); gap: 12px; padding: 12px; min-height: 0; }
+.cf-grande-corpo iframe { width: 100%; height: 100%; border: 1px solid var(--linha); border-radius: var(--raio); background: #fff; }
+.cf-grande-conta { min-height: 0; overflow: auto; }
+.cf-grande-conta .tabela-rolo { max-height: none; }
+@media (max-width: 1000px) {
+  .cf-grande-corpo { grid-template-columns: 1fr; grid-template-rows: 60vh auto; overflow: auto; }
+}
+@media (max-width: 760px) {
+  .cf-liq .btn { display: none; } /* celular não mostra PDF dentro da página: fica o link "Abrir recibo" */
 }
