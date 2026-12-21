@@ -58,11 +58,11 @@ export default function Cofrinho() {
       // ---- corpo ----
       const pet = new THREE.Group(); mundo.add(pet);              // gira para o lado em que anda
       const corpo = new THREE.Group(); corpo.position.y = 51; pet.add(corpo);  // quique, respiração, esmagar
-      const bola = add(new THREE.SphereGeometry(1, 30, 22), corM, 0, 0, 0, corpo); bola.scale.set(36, 31, 34);
-      const focinho = add(new THREE.CylinderGeometry(11, 11.5, 9, 22), focM, 0, -5, 33, corpo); focinho.rotation.x = Math.PI / 2;
-      add(new THREE.SphereGeometry(1.9, 8, 6), escuro, -4.6, -5, 38, corpo); add(new THREE.SphereGeometry(1.9, 8, 6), escuro, 4.6, -5, 38, corpo);
+      const bola = add(new THREE.SphereGeometry(1, 30, 22), corM, 0, 0, 0, corpo); bola.scale.set(38, 33, 36);
+      const focinho = add(new THREE.CylinderGeometry(13, 13.5, 10, 24), focM, 0, -5, 34, corpo); focinho.rotation.x = Math.PI / 2;
+      add(new THREE.SphereGeometry(1.9, 8, 6), escuro, -4.6, -5, 40, corpo); add(new THREE.SphereGeometry(1.9, 8, 6), escuro, 4.6, -5, 40, corpo);
       const orelhas = [];
-      for (const s of [-1, 1]) { const g = new THREE.Group(); g.position.set(s * 20, 24, 6); corpo.add(g); const o = add(new THREE.ConeGeometry(8, 15, 12), corM, 0, 6, 0, g); orelhas.push({ g, s }); o.rotation.z = -s * 0.25; }
+      for (const s of [-1, 1]) { const g = new THREE.Group(); g.position.set(s * 20, 24, 6); corpo.add(g); const o = add(new THREE.ConeGeometry(10, 19, 14), corM, 0, 8, 0, g); orelhas.push({ g, s }); o.rotation.z = -s * 0.25; }
       const fenda = add(new THREE.BoxGeometry(22, 3, 6), escuro, 0, 30.2, 0, corpo);
       const rabo = new THREE.Group(); rabo.position.set(0, -1, -33); corpo.add(rabo); const argola = add(new THREE.TorusGeometry(4.5, 1.4, 8, 18), corM, 0, 0, 0, rabo);
       const pernas = [];
