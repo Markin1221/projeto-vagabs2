@@ -66,7 +66,7 @@ export default function Cofrinho() {
       const fenda = add(new THREE.BoxGeometry(22, 3, 6), escuro, 0, 30.2, 0, corpo);
       const rabo = new THREE.Group(); rabo.position.set(0, -1, -33); corpo.add(rabo); const argola = add(new THREE.TorusGeometry(4.5, 1.4, 8, 18), corM, 0, 0, 0, rabo);
       const pernas = [];
-      for (const [x, z] of [[-16, 14], [16, 14], [-16, -14], [16, -14]]) { const g = new THREE.Group(); g.position.set(x, 22, z); pet.add(g); add(new THREE.CylinderGeometry(7.2, 6.6, 13, 16), corM, 0, -6.5, 0, g); add(new THREE.CylinderGeometry(6.8, 7, 3.2, 16), std(0xe0708f, 0.5, 0), 0, -12.6, 0, g); pernas.push(g); }
+      for (const [x, z] of [[-14, 12], [14, 12], [-14, -12], [14, -12]]) { const g = new THREE.Group(); g.position.set(x, 28, z); pet.add(g); add(new THREE.CylinderGeometry(7.4, 6.8, 20, 16), corM, 0, -10, 0, g); add(new THREE.CylinderGeometry(7, 7.2, 3.2, 16), std(0xe0708f, 0.5, 0), 0, -18.4, 0, g); pernas.push(g); }
       // ---- rosto ----
       const olhos = [], sobr = [];
       for (const s of [-1, 1]) {

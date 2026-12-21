@@ -34,51 +34,48 @@ export default function Mascote({ linha }) {
       const std = (c, r = 0.55, m = 0.04) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
       const corpoM = std(0x0b6b4f), branco = std(0xf4f6f8, 0.6, 0), vidro = std(0x1c2f40, 0.18, 0.35), parabrisa = std(0x6f93aa, 0.12, 0.2), cinza = std(0x2a343e, 0.6, 0.1), preto = std(0x1b232c, 0.7, 0), amarelo = new THREE.MeshStandardMaterial({ color: 0xffd34d, emissive: 0xffb300, emissiveIntensity: 0.6 });
 
-      // ---------- o ônibus ----------
+      // ---------- o ônibus (frente em +x; 94 de comprimento, 50 de largura) ----------
       const onibus = new THREE.Group(); mundo.add(onibus);
       const inc = new THREE.Group(); onibus.add(inc);
       const add = (geo, mat, x, y, z, pai = inc) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); pai.add(m); return m; };
-      // corpo alto e arredondado, faixa creme embaixo, teto abaulado
-      const creme = std(0xf3ecd9, 0.6, 0), rosa = std(0xff8fa3, 0.7, 0);
-      add(new RoundedBoxGeometry(94, 48, 52, 6, 12), corpoM, 0, 31, 0);
-      add(new RoundedBoxGeometry(96, 12, 53, 4, 5), creme, 0, 14, 0);
-      add(new RoundedBoxGeometry(88, 5, 46, 3, 2.4), branco, -1, 56, 0);
+      const caixa = (w, h, d, r, mat, x, y, z) => add(new RoundedBoxGeometry(w, h, d, 3, r), mat, x, y, z);
+      const creme = std(0xf1ead6, 0.6, 0), rosa = std(0xf08a9c, 0.7, 0);
+      caixa(94, 36, 50, 6, corpoM, 0, 28, 0);                 // carroceria, de y 10 a 46
+      caixa(95, 6, 50.8, 2.4, creme, 0, 17, 0);               // faixa creme
+      caixa(90, 7, 46, 3, branco, 0, 49, 0);                  // teto, de y 45.5 a 52.5
+      caixa(98, 5, 46, 2, cinza, 0, 10.5, 0);                 // para-choques corrido
       for (const s of [-1, 1]) {
         const lado = s > 0 ? 0 : Math.PI;
-        for (const x of [-30, -10, 10, 30]) { const j = add(new RoundedBoxGeometry(16, 15, 1.6, 2, 0.7), vidro, x, 40, s * 26.4); j.rotation.y = lado; const br = add(new THREE.PlaneGeometry(6, 2), std(0xbfe0f2, 0.1, 0), x - 3, 44, s * 27.3); br.rotation.y = lado; }
-        // faróis com aro
-        add(new THREE.SphereGeometry(5.2, 16, 12), branco, 47.2, 15, s * 17);
-        add(new THREE.SphereGeometry(3.6, 14, 10), amarelo, 49, 15, s * 17);
-        // bochechas
-        const bo = add(new THREE.SphereGeometry(5, 12, 8), rosa, 48.4, 25, s * 19); bo.scale.x = 0.25;
+        for (const x of [-30, -10, 10, 30]) caixa(15, 13, 1.4, 1.6, vidro, x, 36, s * 25.2);
+        for (const x of [-30, 29]) {                          // caixa de roda + pneu
+          const poco = add(new THREE.CylinderGeometry(11.5, 11.5, 1.2, 20), cinza, x, 10, s * 25.2); poco.rotation.x = Math.PI / 2;
+        }
+        const farol = add(new THREE.SphereGeometry(4.2, 14, 10), amarelo, 47.2, 15.5, s * 17); farol.scale.x = 0.45;
+        const bo = add(new THREE.SphereGeometry(4.6, 12, 8), rosa, 47.4, 23.5, s * 19.5); bo.scale.x = 0.2;
       }
-      // para-brisa grande: é o "rosto"
-      add(new RoundedBoxGeometry(3, 26, 42, 3, 1.4), parabrisa, 47, 41, 0);
-      add(new RoundedBoxGeometry(5, 4, 50, 2, 1.8), cinza, 47.5, 6, 0);
-      add(new RoundedBoxGeometry(5, 4, 50, 2, 1.8), cinza, -47.5, 6, 0);
-      // sorriso largo
-      add(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(49.2, 26, -7), new THREE.Vector3(49.2, 20, 0), new THREE.Vector3(49.2, 26, 7)), 14, 1.3, 6), preto, 0, 0, 0);
+      caixa(2.4, 17, 42, 1.6, parabrisa, 47, 36, 0);           // para-brisa, é o rosto
+      caixa(1.4, 12, 38, 1.4, vidro, -47, 37, 0);              // vidro de trás
+      add(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(47.6, 24, -6), new THREE.Vector3(47.6, 19, 0), new THREE.Vector3(47.6, 24, 6)), 14, 1.1, 6), preto, 0, 0, 0);
       // olhos
       const olhos = [];
       for (const s of [-1, 1]) {
-        const pivo = new THREE.Group(); pivo.position.set(49.4, 43, s * 10); inc.add(pivo);
-        const globo = new THREE.Mesh(new THREE.SphereGeometry(7.6, 24, 18), std(0xffffff, 0.3, 0)); pivo.add(globo);
+        const pivo = new THREE.Group(); pivo.position.set(48.2, 37, s * 9.6); inc.add(pivo);
+        const globo = new THREE.Mesh(new THREE.SphereGeometry(6.4, 22, 16), std(0xffffff, 0.3, 0)); globo.scale.x = 0.55; pivo.add(globo);
         const pupilaPivo = new THREE.Group(); pivo.add(pupilaPivo);
-        const pupila = new THREE.Mesh(new THREE.SphereGeometry(4.2, 16, 12), std(0x0a0f14, 0.25, 0)); pupila.position.set(5.6, 0, 0); pupilaPivo.add(pupila);
+        const pupila = new THREE.Mesh(new THREE.SphereGeometry(3.2, 16, 12), std(0x0a0f14, 0.25, 0)); pupila.position.set(2.9, 0, 0); pupilaPivo.add(pupila);
         olhos.push({ globo, pupilaPivo });
       }
       // rodas
       const rodas = [];
-      for (const x of [-29, 29]) for (const z of [-23, 23]) {
-        const g = new THREE.Group(); g.position.set(x, 10, z * 1.06); inc.add(g);
-        const cx = new THREE.Mesh(new THREE.CylinderGeometry(12.5, 12.5, 2, 20), cinza); cx.rotation.x = Math.PI / 2; cx.position.set(x, 12, z * 1.0); inc.add(cx);
-        const pneu = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 7, 18), preto); pneu.rotation.x = Math.PI / 2; g.add(pneu);
-        const miolo = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 7.6, 10), std(0xcfd6dd, 0.4, 0.4)); miolo.rotation.x = Math.PI / 2; g.add(miolo);
-        const pino = new THREE.Mesh(new THREE.BoxGeometry(2, 7.6, 7.6), std(0x6b7886)); pino.rotation.x = Math.PI / 2; g.add(pino);
+      for (const x of [-30, 29]) for (const z of [-26, 26]) {
+        const g = new THREE.Group(); g.position.set(x, 10, z); inc.add(g);
+        const pneu = new THREE.Mesh(new THREE.CylinderGeometry(9.5, 9.5, 6, 20), preto); pneu.rotation.x = Math.PI / 2; g.add(pneu);
+        const miolo = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 4.8, 6.6, 12), std(0xcfd6dd, 0.4, 0.4)); miolo.rotation.x = Math.PI / 2; g.add(miolo);
+        const pino = new THREE.Mesh(new THREE.BoxGeometry(2, 6.8, 6.8), std(0x6b7886)); pino.rotation.x = Math.PI / 2; g.add(pino);
         rodas.push(g);
       }
       const sombra = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }));
-      sombra.rotation.x = -Math.PI / 2; sombra.scale.set(56, 30, 1); sombra.position.y = 0.4; onibus.add(sombra);
+      sombra.rotation.x = -Math.PI / 2; sombra.scale.set(54, 30, 1); sombra.position.y = 0.4; onibus.add(sombra);
 
       // ---------- acessórios por aba ----------
       let prop = null, propUpd = () => {}, propPop = 0;
@@ -129,7 +126,7 @@ export default function Mascote({ linha }) {
       // ---------- tamanho e cor ----------
       let W = innerWidth, H = 150, esc = 1;
       function medir() {
-        W = innerWidth; esc = W <= 720 ? 1.0 : 1.7; H = W <= 720 ? 150 : 196;
+        W = innerWidth; esc = W <= 720 ? 0.9 : 1.45; H = W <= 720 ? 150 : 196;
         renderer.setSize(W, H, false); renderer.domElement.style.width = W + "px"; renderer.domElement.style.height = H + "px";
         camera.left = 0; camera.right = W; camera.top = H; camera.bottom = 0; camera.updateProjectionMatrix();
         onibus.scale.setScalar(esc); mundo.position.y = 20;
@@ -207,7 +204,7 @@ export default function Mascote({ linha }) {
         let tremer = estado === "oops" ? Math.sin(tEstado * 50) * 3 * (1 - tEstado) : 0;
         inc.position.set(tremer, quique + salto, 0); inc.rotation.z = -vel * 0.0006 + (b ? Math.sin(t * 30) * 0.012 : 0);
         for (const r of rodas) r.rotation.z -= (Math.abs(vel) / 9) * dt;
-        sombra.scale.x = 56 - salto * 0.6; sombra.material.opacity = 0.22 - salto * 0.004;
+        sombra.scale.x = 54 - salto * 0.6; sombra.material.opacity = 0.22 - salto * 0.004;
         onibus.position.x = bx;
         // olhos: seguem o mouse, apertam quando ocupado, arregalam no erro
         const olhoY = (cena.current?.getBoundingClientRect().bottom || innerHeight) - (14 + 42 * esc);
