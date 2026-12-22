@@ -124,11 +124,12 @@ def _tipo(recibos: list[dict]) -> str:
 
 
 def _fecha(r: dict | None) -> bool:
-    """A página foi lida e a soma dos eventos bate com os totais impressos nela."""
-    if not r or not r["codigo"]:
+    """A página foi lida e a soma dos eventos bate com os totais e o líquido impressos nela."""
+    if not r or not r["codigo"] or not r["salario_base"]:
         return False
     soma = {t: sum(e["valor"] for e in r["eventos"] if e["tipo"] == t) for t in "VD"}
-    return abs(soma["V"] - r["total_vencimentos"]) < 0.02 and abs(soma["D"] - r["total_descontos"]) < 0.02
+    return (abs(soma["V"] - r["total_vencimentos"]) < 0.02 and abs(soma["D"] - r["total_descontos"]) < 0.02
+            and abs(soma["V"] - soma["D"] - r["liquido"]) < 0.02)
 
 
 _lidos: OrderedDict[str, bytes] = OrderedDict()  # últimos PDFs lidos: conferir de novo ou gerar a planilha não relê
@@ -151,7 +152,7 @@ def ler_recibos(pdf) -> dict:
 
 
 def _ler_recibos(pdf: bytes) -> dict:
-    lidas = [_ler_pagina(page, i) for i, page in enumerate(paginas(pdf))]
+    lidas = [_ler_pagina(page, i) for i, page in enumerate(paginas(pdf, ate="DECLARO"))]  # a 2ª via vem depois disso
     if not all(map(_fecha, lidas)):  # confirma com a leitura exata só as páginas que não fecharam
         for i, page in enumerate(paginas(pdf, exato=True)):
             if not _fecha(lidas[i]):

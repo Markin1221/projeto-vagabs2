@@ -93,7 +93,7 @@ cd backend
 docker compose up -d                       # Postgres na porta 5433
 python -m venv .venv
 .venv\Scripts\activate                     # Linux/Mac: source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 copy .env.example .env                     # Linux/Mac: cp
 python -m app.seed.carregar                # cria tabelas e insere/atualiza o que faltar (pode rodar sempre)
 uvicorn app.main:app --reload              # http://localhost:8000/docs

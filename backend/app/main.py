@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import models  # noqa: F401  (registra as tabelas)
 from . import acesso, config
 from .config import CORS_ORIGENS
-from .db import Base, SessionLocal, criar_colunas_novas, engine
+from .db import SessionLocal, engine, preparar_banco
 from .routers import caixinha, centros_custo, conferencia_folha, estoque, orcamento, pagamentos, classificador, comparador, eventos, folha, quinzena, raiox, resumos
 from .seed.carregar import carregar
 
@@ -14,8 +14,7 @@ from .seed.carregar import carregar
 async def ciclo_de_vida(_):
     """Cria as tabelas que ainda não existem (ex.: tabela nova após uma atualização), sem apagar dados."""
     try:
-        Base.metadata.create_all(engine)
-        criar_colunas_novas(engine)
+        preparar_banco(engine)
         if config.SEED_AO_SUBIR:
             with SessionLocal() as db:
                 carregar(db)

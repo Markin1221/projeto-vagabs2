@@ -1,16 +1,10 @@
 """Classificador do extrato do DDATA Sol (base): regra explícita → já preenchido no Sol → heurísticas simples
 → manual. O aprendizado por histórico (padrões/favorecidos) do script antigo ainda não foi trazido."""
-from __future__ import annotations
-
-import io
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .desempenho import modulo
 from .models import RegraClassificacao
-
-pd = modulo("pandas")
+from .planilha import gravar, primeira_aba
 
 COLS = ["data", "banco", "origem", "tipo", "titulo", "descricao", "centro", "item", "fonte", "valor", "saldo", "obs"]
 _TEXTO = ["data", "banco", "origem", "tipo", "titulo", "descricao", "centro", "item", "fonte", "obs"]
@@ -20,23 +14,31 @@ CENTRO_PADRAO = "CTPAS - CONTAS DE PASSAGENS"
 
 
 def _limpa(v):
-    if v is None or (isinstance(v, float) and pd.isna(v)):
+    if v is None:
         return None
     s = str(v).strip()
     return None if s in ("", "—", "nan") else s
 
 
-def ler_extrato_sol(conteudo: bytes) -> pd.DataFrame:
+def _valor(v) -> float | None:
+    try:
+        return None if v is None else float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def ler_extrato_sol(conteudo: bytes) -> list[dict]:
     """xlsx do Sol: título na linha 1, cabeçalho na 2, colunas B:M."""
-    df = pd.read_excel(io.BytesIO(conteudo), header=1, usecols="B:M", dtype=object)
-    if df.shape[1] != len(COLS):
+    linhas = primeira_aba(conteudo)
+    if not linhas or len(linhas[0]) <= len(COLS):
         raise ValueError("O arquivo não parece o extrato do Sol (esperava as colunas B a M).")
-    df.columns = COLS
-    df["linha_origem"] = df.index + 3
-    for c in _TEXTO:
-        df[c] = df[c].map(_limpa).astype(object)
-    df["valor"] = pd.to_numeric(df["valor"], errors="coerce")
-    return df[df["tipo"].notna() | df["titulo"].notna()].reset_index(drop=True)
+    saida = []
+    for n, r in enumerate(linhas[2:], start=3):
+        l = dict(zip(COLS, r[1:]))
+        l = {"linha_origem": n, **l, **{c: _limpa(l[c]) for c in _TEXTO}, "valor": _valor(l["valor"])}
+        if l["tipo"] is not None or l["titulo"] is not None:
+            saida.append(l)
+    return saida
 
 
 def _casar(regras, texto, tipo):
@@ -48,14 +50,13 @@ def _casar(regras, texto, tipo):
     return None
 
 
-def classificar(db: Session, df: pd.DataFrame) -> list[dict]:
+def classificar(db: Session, lancamentos: list[dict]) -> list[dict]:
     regras = [(r.kw.upper(), r) for r in db.scalars(select(RegraClassificacao).order_by(RegraClassificacao.id))]
     saida = []
-    # NaN do pandas vira None (NaN é "verdadeiro" em um if)
-    for l in df.astype(object).where(df.notna(), None).to_dict("records"):
+    for l in lancamentos:
         titulo, desc = l["titulo"] or "", l["descricao"] or ""
-        linha = {"linha_origem": int(l["linha_origem"]), "data": l["data"], "tipo": l["tipo"], "origem": l["origem"],
-                 "titulo": titulo, "descricao": desc, "valor": None if l["valor"] is None else float(l["valor"]),
+        linha = {"linha_origem": l["linha_origem"], "data": l["data"], "tipo": l["tipo"], "origem": l["origem"],
+                 "titulo": titulo, "descricao": desc, "valor": l["valor"],
                  "centro": None, "item": None, "fonte": None, "forma": None, "titulo_sugerido": None,
                  "como": "manual", "regra_id": None, "regra_kw": None}
         r = _casar(regras, f"{titulo} {desc}", l["tipo"])
@@ -80,12 +81,8 @@ def resumo(linhas: list[dict]) -> dict:
 
 
 def para_xlsx(linhas: list[dict]) -> bytes:
-    df = pd.DataFrame(linhas).drop(columns=["regra_id"], errors="ignore").rename(columns={
-        "linha_origem": "Linha no Sol", "data": "Data", "tipo": "Tipo", "origem": "Origem", "titulo": "Título",
-        "descricao": "Descrição", "valor": "Valor", "centro": "Centro de custo", "item": "Item de despesa",
-        "fonte": "Fonte de recurso", "forma": "Forma de pagamento", "titulo_sugerido": "Título sugerido",
-        "como": "Classificado por", "regra_kw": "Regra"})
-    buf = io.BytesIO()
-    with pd.ExcelWriter(buf) as w:
-        df.to_excel(w, sheet_name="Classificação", index=False)
-    return buf.getvalue()
+    colunas = {"linha_origem": "Linha no Sol", "data": "Data", "tipo": "Tipo", "origem": "Origem", "titulo": "Título",
+               "descricao": "Descrição", "valor": "Valor", "centro": "Centro de custo", "item": "Item de despesa",
+               "fonte": "Fonte de recurso", "forma": "Forma de pagamento", "titulo_sugerido": "Título sugerido",
+               "como": "Classificado por", "regra_kw": "Regra"}
+    return gravar([("Classificação", colunas, linhas)])

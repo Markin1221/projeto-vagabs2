@@ -4,7 +4,7 @@
 
     docker compose up -d                     # Postgres local (porta 5433)
     python -m venv .venv && .venv\Scripts\activate
-    pip install -r requirements.txt
+    pip install -r requirements-dev.txt
     copy .env.example .env
     python -m app.seed.carregar              # cria tabelas + insere/atualiza o que faltar (idempotente)
     python -m app.seed.carregar --reset      # APAGA tudo e recarrega do seed
@@ -24,6 +24,9 @@ servidor no meio do processamento. Leia o upload com `arquivo.file.read()`.
 |---|---|
 | `app/main.py` | monta a API, CORS, middleware de senha e `/saude` |
 | `app/acesso.py` | `POST /login` troca `SENHA_ACESSO` por um token; as demais rotas exigem `Authorization: Bearer <token>` |
+| `app/planilha.py` | ler e gravar `.xlsx` linha a linha (sem pandas) |
+| `app/pdf.py` | leitura rápida de PDF, com o pdfplumber de reserva |
+| `app/desempenho.py` | fila dos arquivos pesados e import só no primeiro uso |
 | `app/config.py` | lê o `.env` (variáveis de ambiente reais têm prioridade) |
 | `app/models.py` | tabelas (SQLAlchemy 2) |
 | `app/leitor_pdf.py` | lê o "Resumo Geral": tabelas de adicionais/descontos (inclusive as duas do PDF dos Sócios), quadros GPS/FGTS/DARF PIS, cabeçalho; `recorte_png` desenha o trecho do PDF |

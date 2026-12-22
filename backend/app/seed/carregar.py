@@ -12,7 +12,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..db import Base, criar_colunas_novas, engine
+from ..db import Base, engine, preparar_banco
 from ..models import PagamentoAgendado, ParametroFolha
 from ..models import CentroCusto, Evento, EventoApelido, ItemDespesa, RegraClassificacao, LinhaQuinzena, RegraQuinzena, Configuracao, RaioxMes
 
@@ -174,7 +174,6 @@ if __name__ == "__main__":
     if args.reset:
         resetar()
     else:
-        Base.metadata.create_all(engine)
-        criar_colunas_novas(engine)
+        preparar_banco(engine)
     with Session(engine) as sessao:
         print("Inseridos:", carregar(sessao))

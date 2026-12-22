@@ -175,17 +175,16 @@ def _float(txt: str | None):
 def _um(db, arq: UploadFile, grupo: str | None, credito: str | None, data_lanc: date, observacao: str,
               conta: str | None, incluir_zeradas: bool) -> dict:
     try:
-        df = q.ler_relatorio(arq.file.read())
+        relatorio = q.ler_relatorio(arq.file.read())
     except ValueError as e:
         raise HTTPException(422, str(e))
     except Exception:
         raise HTTPException(422, "Não consegui abrir o arquivo. Ele é o relatório de remuneração em Excel (.xlsx)?")
-    eventos = q.eventos_do_relatorio(df)
-    grupo = grupo or q.detectar_grupo(arq.filename, eventos)
+    grupo = grupo or q.detectar_grupo(arq.filename, relatorio["eventos"])
     if not grupo:
         raise HTTPException(422, "Não sei se o relatório é Interbairros, Alimentadora ou Intermunicipal: o nome do "
                                  "arquivo não diz. Escolha o grupo no arquivo.")
-    return q.processar(db, df, grupo, data_lanc, observacao, conta, _float(credito), incluir_zeradas)
+    return q.processar(db, relatorio, grupo, data_lanc, observacao, conta, _float(credito), incluir_zeradas)
 
 
 def _nome_arquivo(grupo: str, data_lanc: date, ext: str) -> str:

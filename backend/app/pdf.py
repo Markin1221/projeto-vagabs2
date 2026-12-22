@@ -16,11 +16,12 @@ DESCIDA = 0.21  # quanto a letra desce da linha de base (Arial/Helvetica), como 
 _trava = threading.RLock()  # o pdfium não aceita duas threads ao mesmo tempo
 
 
-def _letras(pagina, altura: float) -> list[dict]:
+def _letras(pagina, altura: float, ate: str = "") -> list[dict]:
     texto = pagina.get_textpage()
     try:
         tp, caixa, saida = texto.raw, raw.FS_RECTF(), []
         x, base, escala = ctypes.c_double(), ctypes.c_double(), raw.FS_MATRIX()
+        limite = 0.0
         unicode_, gerada, medir = raw.FPDFText_GetUnicode, raw.FPDFText_IsGenerated, raw.FPDFText_GetLooseCharBox
         origem, tamanho = raw.FPDFText_GetCharOrigin, raw.FPDFText_GetFontSize
         for i in range(raw.FPDFText_CountChars(tp)):
@@ -36,9 +37,13 @@ def _letras(pagina, altura: float) -> list[dict]:
                 corpo *= hypot(escala.c, escala.d)
             fundo = altura - base.value + DESCIDA * corpo
             topo = fundo - corpo
+            if limite and topo > limite:
+                break
             saida.append({"text": "-" if u == 2 else chr(u), "x0": caixa.left, "x1": caixa.right, "top": topo,
                           "bottom": fundo, "doctop": topo, "width": caixa.right - caixa.left,
                           "height": corpo, "upright": True})
+            if ate and not limite and chr(u) == ate[-1] and "".join(l["text"] for l in saida[-len(ate):]) == ate:
+                limite = topo + 30
         return saida
     finally:
         texto.close()
@@ -62,8 +67,9 @@ class Pagina:
         return Pagina(utils.crop_to_bbox(self.chars, area), area[2] - area[0], area[3] - area[1])
 
 
-def paginas(pdf, exato: bool = False, maximo: int | None = None):
-    """Percorre as páginas de `pdf` (bytes ou caminho), soltando a memória de cada uma antes de abrir a próxima."""
+def paginas(pdf, exato: bool = False, maximo: int | None = None, ate: str = ""):
+    """Percorre as páginas de `pdf` (bytes ou caminho), soltando a memória de cada uma antes de abrir a próxima.
+    `ate`: na leitura rápida, para de ler quando o PDF passa para baixo da linha desse texto."""
     if exato:
         with pdfplumber.open(io.BytesIO(pdf) if isinstance(pdf, bytes) else pdf) as doc:
             for p in doc.pages[:maximo]:
@@ -78,7 +84,7 @@ def paginas(pdf, exato: bool = False, maximo: int | None = None):
             with _trava:
                 p = doc[i]
                 largura, altura = p.get_size()
-                pagina = Pagina(_letras(p, altura), largura, altura)
+                pagina = Pagina(_letras(p, altura, ate), largura, altura)
                 p.close()
             yield pagina
     finally:

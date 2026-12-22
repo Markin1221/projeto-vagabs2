@@ -38,6 +38,8 @@ export default function Cofrinho() {
   useEffect(() => {
     let morto = false, limpar = () => {};
     (async () => {
+      await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 4000 }) : setTimeout(r, 1500))); // a página primeiro
+      if (morto) return;
       const THREE = await import("three");
       if (morto || !cena.current) return;
       const reduz = matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 
 
 class modulo:
-    """`pd = modulo("pandas")`: igual ao módulo, mas o import só acontece quando algo dele é usado."""
+    """`pdfium = modulo("pypdfium2")`: igual ao módulo, mas o import só acontece quando algo dele é usado."""
     def __init__(self, nome: str):
         self._nome = nome
 

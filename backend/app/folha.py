@@ -6,13 +6,12 @@ import io
 import os
 import re
 import operator
-import re
 from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .leitor_pdf import MESES, norm
+from .leitor_pdf import MESES, NAO_VALOR, norm
 from .models import CentroCusto, Evento
 
 # Colunas EXATAS do CSV de lançamentos (mesma ordem da aba "lancamentos CSV")
@@ -29,11 +28,10 @@ PERFIS = {
 CENTRO_CONSELHO = "ADM01"  # centro de custo padrão da folha dos Sócios (o PDF diz "DEPARTAMENTO UNICO")
 
 
-def detectar_grupo(df_resumo, departamento: str = "", nome_arquivo: str | None = None) -> str:
+def detectar_grupo(colunas, departamento: str = "", nome_arquivo: str | None = None) -> str:
     """'conselho' (folha dos Sócios/Conselho) se o resumo tem colunas Sócios/Autônomos e não Ativos, se o
     departamento é 'DEPARTAMENTO UNICO' ou se o nome do arquivo fala em sócios/conselho/diretoria; senão 'folha'."""
-    cols = {c for c in df_resumo.columns}
-    if "Sócios" in cols and "Ativos" not in cols:
+    if "Sócios" in colunas and "Ativos" not in colunas:
         return "conselho"
     if norm(departamento) == "departamento unico":
         return "conselho"
@@ -44,26 +42,25 @@ _REF = re.compile(r"\{([^{}|]+)(?:\|([^{}]+))?\}")
 _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
 
 
-def montar_fontes(df_resumo, blocos) -> dict:
+def montar_fontes(resumo: list[dict], blocos) -> dict:
     """Valores do PDF por nome normalizado. Chaves: (nome, origem) com origem resumo/gps/fgts/darf, e só o nome
     (primeiro que aparecer: resumo, GPS, FGTS, DARF) para as referências de cálculo. Separar a origem evita
     confundir, por ex., o 'IRRF Férias' do resumo com o do bloco DARF IR."""
-    cols = [c for c in df_resumo.columns if c not in ("Tipo", "Código", "Nome", "Parte")]
-    soma = df_resumo[[c for c in cols if c != "Total"]].sum(axis=1, min_count=1)
-    total = df_resumo["Total"].fillna(soma) if "Total" in cols else soma
     fontes = {}
 
     def guardar(nome, origem, valores):
         fontes.setdefault((norm(nome), origem), valores)
         fontes.setdefault(norm(nome), valores)
 
-    for i, r in df_resumo.iterrows():
-        v = {c: (None if r[c] != r[c] else r[c]) for c in cols}
-        v["Total"] = None if total[i] != total[i] else float(total[i])
+    for r in resumo:
+        v = {c: x for c, x in r.items() if c not in NAO_VALOR}
+        if v.get("Total") is None:  # sem coluna Total: soma das outras
+            parcelas = [x for x in v.values() if x is not None]
+            v["Total"] = sum(parcelas) if parcelas else None
         guardar(r["Nome"], "resumo", v)
     for chave, origem in (("GPS", "gps"), ("FGTS", "fgts"), ("DARF PIS", "darf")):
-        for _, r in blocos[chave].iterrows():
-            guardar(r["Nome"], origem, {"Total": None if r["Valor"] != r["Valor"] else float(r["Valor"])})
+        for r in blocos[chave]:
+            guardar(r["Nome"], origem, {"Total": r["Valor"]})
     return fontes
 
 
@@ -135,16 +132,14 @@ def sugerir_centro_por_arquivo(centros: list[CentroCusto], nome_arquivo: str | N
     return None
 
 
-def eventos_novos(eventos: list[Evento], df_resumo, grupo: str = "folha") -> list[dict]:
+def eventos_novos(eventos: list[Evento], resumo: list[dict], grupo: str = "folha") -> list[dict]:
     """Eventos do PDF (com código) que não existem no banco e têm valor diferente de zero."""
     conhecidos = {norm(n) for e in eventos for n in (e.nome_pdf, *(a.nome for a in e.apelidos)) if n}
-    cols = [c for c in df_resumo.columns if c not in ("Tipo", "Código", "Nome", "Parte")]
-    linhas = df_resumo[df_resumo["Código"] != ""]
-    if grupo == "conselho" and "Parte" in linhas.columns:
-        linhas = linhas[linhas["Parte"] != "funcionarios"]  # funcionários do PDF dos Sócios: ver aviso
     novos = []
-    for _, r in linhas.iterrows():
-        valores = {c: (None if r[c] != r[c] else float(r[c])) for c in cols}
+    for r in resumo:
+        if not r["Código"] or (grupo == "conselho" and r["Parte"] == "funcionarios"):  # funcionários do PDF dos Sócios: ver aviso
+            continue
+        valores = {c: v for c, v in r.items() if c not in NAO_VALOR}
         valores = {c: v for c, v in valores.items() if v is not None or c == "Total"}
         if valores.get("Total") is None:  # layouts sem coluna Total (Sócios/Autônomos): total = soma das colunas
             valores["Total"] = round(sum(v or 0 for k, v in valores.items() if k != "Total"), 2)

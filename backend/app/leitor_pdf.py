@@ -2,21 +2,16 @@
 
 Adaptado do legado (legado/Appresumofolha.py), sem Excel/PyQt. Localiza as partes pelo CONTEÚDO, não pelo
 número da página, então serve para os vários layouts (Oficina em 3 páginas, Coleta, Sócios...)."""
-from __future__ import annotations
-
 import io
 import re
 import unicodedata
 from datetime import datetime
 
-from .desempenho import modulo
 from .pdf import imagem, paginas
 
-pd = modulo("pandas")
 
 NUM = re.compile(r"^\d{1,3}(\.\d{3})*,\d{2}$|^\d+$")
 NUM_BR = re.compile(r"^\d{1,3}(\.\d{3})*,\d{2}$")
-PERIODO = r"\d{2}/\d{2}/\d{2} a \d{2}/\d{2}/\d{2}"
 
 
 def br_para_float(txt):
@@ -48,7 +43,7 @@ def y_blocos(words):
 
 # ---------- Tabela de adicionais / descontos ----------
 def _secao_tabela(cab, linhas_pdf):
-    """Lê uma tabela (cabeçalho 'ADICIONAIS / DESCONTOS ...' + linhas) -> DataFrame, ou None."""
+    """Lê uma tabela (cabeçalho 'ADICIONAIS / DESCONTOS ...' + linhas) -> linhas (dicts com as mesmas chaves), ou None."""
     idx = next((i for i, w in enumerate(cab) if w["text"] == "DESCONTOS"), None)
     if idx is None:
         return None
@@ -82,7 +77,7 @@ def _secao_tabela(cab, linhas_pdf):
                        "Código": codigo, "Nome": nome, **valores})
         if nome.startswith("TOTAL DE ADICIONAIS"):
             tipo = "Desconto"
-    return pd.DataFrame(linhas)
+    return linhas
 
 
 def ler_tabela(page):
@@ -98,18 +93,18 @@ def ler_tabela(page):
     partes = []
     for n, pos in enumerate(inicios):
         fim = inicios[n + 1] if n + 1 < len(inicios) else len(linhas_pdf)
-        df = _secao_tabela(linhas_pdf[pos], linhas_pdf[pos + 1:fim])
-        if df is not None and not df.empty:
-            df["Parte"] = "socios" if any(c in df.columns for c in ("Sócios", "Autônomos")) else "funcionarios"
-            partes.append(df)
+        linhas = _secao_tabela(linhas_pdf[pos], linhas_pdf[pos + 1:fim])
+        if linhas:
+            parte = "socios" if "Sócios" in linhas[0] or "Autônomos" in linhas[0] else "funcionarios"
+            partes.append([{**l, "Parte": parte} for l in linhas])
     if not partes:
         return None
     if len(partes) > 1:
-        for df in partes:
-            if df["Parte"].iloc[0] == "funcionarios":
-                totais = df["Nome"].str.startswith("TOTAL")
-                df.loc[totais, "Nome"] = df.loc[totais, "Nome"] + " FUNCIONARIOS"
-    return pd.concat(partes, ignore_index=True)
+        for l in (l for linhas in partes for l in linhas):
+            if l["Parte"] == "funcionarios" and l["Nome"].startswith("TOTAL"):
+                l["Nome"] += " FUNCIONARIOS"
+    colunas = dict.fromkeys(c for linhas in partes for c in linhas[0])  # as duas tabelas têm colunas diferentes
+    return [{**colunas, **l} for linhas in partes for l in linhas]
 
 
 # ---------- Blocos GPS / FGTS / DARF PIS ----------
@@ -125,7 +120,7 @@ def ler_bloco(page, x0, x1, y0, y1, secao_inicial=""):
             dados.append({"Seção": secao, "Nome": nome, "Valor": br_para_float(textos[-1])})
         else:
             secao = " ".join(textos)
-    return pd.DataFrame(dados)
+    return dados
 
 
 def ler_blocos(page):
@@ -138,9 +133,9 @@ def ler_blocos(page):
     fgts = ler_bloco(page, *colunas["fgts"], y0, y1)
     darf = ler_bloco(page, *colunas["darf"], y0, y1)
     return {
-        "GPS": gps[["Nome", "Valor"]],
-        "FGTS": fgts[fgts["Seção"] != "F G T S"].reset_index(drop=True),
-        "DARF PIS": darf.reset_index(drop=True),
+        "GPS": gps,
+        "FGTS": [l for l in fgts if l["Seção"] != "F G T S"],
+        "DARF PIS": darf,
     }
 
 
@@ -237,45 +232,28 @@ def recorte_png(pdf, nome, origem, valor=None, resolucao=130):
     return buf.getvalue()
 
 
-def ler_ferias(page):
-    padrao = re.compile(
-        rf"^(\d{{6}})\s+(.+?)\s+(\d{{1,3}}(?:\.\d{{3}})*,\d{{2}})\s+(\d{{2}}/\d{{2}}/\d{{2}})\s+({PERIODO})\s+({PERIODO})"
-    )
-    dados = []
-    for linha in (page.extract_text() or "").splitlines():
-        m = padrao.match(linha.strip())
-        if m:
-            dados.append({
-                "Código": m.group(1), "Funcionário": m.group(2),
-                "Valor líquido": br_para_float(m.group(3)), "Data pagamento": m.group(4),
-                "Período de férias": m.group(5), "Período aquisitivo": m.group(6),
-            })
-    return pd.DataFrame(dados)
-
-
 # ---------- Validação ----------
-def validar(df1):
+NAO_VALOR = ("Tipo", "Código", "Nome", "Parte")  # o resto das colunas da tabela são valores
+
+
+def validar(resumo: list[dict]) -> list[str]:
     avisos = []
-    cols = [c for c in df1.columns if c not in ("Tipo", "Código", "Nome", "Parte")]
-    itens = df1[df1["Código"] != ""]
 
-    def total(nome):
-        r = df1[df1["Nome"] == nome]
-        return r.iloc[0] if not r.empty else None
+    def total(nome, col):
+        return next((l[col] for l in resumo if l["Nome"] == nome), None)
 
-    t_adic, t_desc, liq = total("TOTAL DE ADICIONAIS"), total("TOTAL DE DESCONTOS"), total("TOTAL LÍQUIDO A PAGAR")
-    for col in cols:
-        s_adic = itens[itens["Tipo"] == "Adicional"][col].fillna(0).sum()
-        s_desc = itens[itens["Tipo"] == "Desconto"][col].fillna(0).sum()
-        if t_adic is not None and pd.notna(t_adic[col]) and abs(s_adic - t_adic[col]) > 0.01:
-            avisos.append(f"{col}: soma dos adicionais ({s_adic:.2f}) difere do total ({t_adic[col]})")
-        if t_desc is not None and pd.notna(t_desc[col]) and abs(s_desc - t_desc[col]) > 0.01:
-            avisos.append(f"{col}: soma dos descontos ({s_desc:.2f}) difere do total ({t_desc[col]})")
-        if liq is not None and pd.notna(liq[col]) and abs(s_adic - s_desc - liq[col]) > 0.01:
-            avisos.append(f"{col}: adicionais - descontos ({s_adic - s_desc:.2f}) difere do líquido ({liq[col]})")
+    def soma(tipo, col):
+        return sum(l[col] or 0 for l in resumo if l["Código"] and l["Tipo"] == tipo)
+
+    for col in (c for c in resumo[0] if c not in NAO_VALOR):
+        s_adic, s_desc = soma("Adicional", col), soma("Desconto", col)
+        for nome, texto, calculado in (("TOTAL DE ADICIONAIS", "soma dos adicionais ({}) difere do total ({})", s_adic),
+                                       ("TOTAL DE DESCONTOS", "soma dos descontos ({}) difere do total ({})", s_desc),
+                                       ("TOTAL LÍQUIDO A PAGAR", "adicionais - descontos ({}) difere do líquido ({})", s_adic - s_desc)):
+            no_pdf = total(nome, col)
+            if no_pdf is not None and abs(calculado - no_pdf) > 0.01:
+                avisos.append(f"{col}: " + texto.format(f"{calculado:.2f}", no_pdf))
     return avisos
-
-
 
 
 MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
@@ -299,7 +277,7 @@ def ler_cabecalho(texto):
 
 
 def ler_pdf(pdf):
-    """Devolve (cabecalho, df_resumo, blocos, avisos). Levanta ValueError se não for o Resumo Geral.
+    """Devolve (cabecalho, resumo, blocos, avisos). Levanta ValueError se não for o Resumo Geral.
     `pdf`: bytes ou caminho. Se a leitura rápida falhar ou as somas não fecharem, confirma com a leitura exata."""
     try:
         lido = _ler_pdf(pdf)
@@ -311,20 +289,21 @@ def ler_pdf(pdf):
 
 
 def _ler_pdf(pdf, exato=False):
-    cabecalho = df1 = blocos = None
+    cabecalho = resumo = blocos = None
     for page in paginas(pdf, exato):
         if cabecalho is None:
             cabecalho = ler_cabecalho(page.extract_text() or "")
-        if df1 is None:
-            df1 = ler_tabela(page)
+        if resumo is None:
+            resumo = ler_tabela(page)
         if blocos is None:
             blocos = ler_blocos(page)
-        if df1 is not None and blocos is not None:
+        if resumo is not None and blocos is not None:
             break
-    if df1 is None or blocos is None:
+    if resumo is None or blocos is None:
         raise ValueError("Não encontrei a tabela de adicionais/descontos ou os blocos GPS/FGTS/DARF PIS")
     ini, fim, depto = cabecalho
-    avisos = validar(df1)
+    avisos = validar(resumo)
     # nomes iguais aos do cadastro: tira o "Parc. 6/48" do empréstimo
-    df1["Nome"] = df1["Nome"].str.replace(r"\s+Parc\.\s*\d+/\d+\s*$", "", regex=True)
-    return {"inicio": ini, "fim": fim, "departamento": depto}, df1, blocos, avisos
+    for l in resumo:
+        l["Nome"] = re.sub(r"\s+Parc\.\s*\d+/\d+\s*$", "", l["Nome"])
+    return {"inicio": ini, "fim": fim, "departamento": depto}, resumo, blocos, avisos

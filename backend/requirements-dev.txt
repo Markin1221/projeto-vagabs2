@@ -1,0 +1,4 @@
+# para rodar os testes: pip install -r requirements-dev.txt
+-r requirements.txt
+pytest>=8
+pandas>=2.2      # só monta as planilhas de exemplo dos testes

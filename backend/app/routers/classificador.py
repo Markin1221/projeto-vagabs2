@@ -75,13 +75,12 @@ def excluir(rid: int, db: Session = Depends(get_db)):
 
 def _classificar(arquivo: UploadFile, db: Session):
     try:
-        df = classificador.ler_extrato_sol(arquivo.file.read())
+        lancamentos = classificador.ler_extrato_sol(arquivo.file.read())
     except Exception as e:
         raise HTTPException(422, f"Não consegui ler o extrato do Sol: {e}")
-    if df.empty:
+    if not lancamentos:
         raise HTTPException(422, "Não encontrei lançamentos no arquivo.")
-    return [{k: (None if isinstance(v, float) and v != v else v) for k, v in l.items()}
-            for l in classificador.classificar(db, df)]
+    return classificador.classificar(db, lancamentos)
 
 
 @router.post("/classificador/processar", dependencies=[Depends(vez_na_fila)])

@@ -15,6 +15,8 @@ export default function Mascote({ linha }) {
   useEffect(() => {
     let morto = false, limpar = () => {};
     (async () => {
+      await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 4000 }) : setTimeout(r, 1500))); // a página primeiro
+      if (morto) return;
       const THREE = await import("three");
       const { RoundedBoxGeometry } = await import("three/examples/jsm/geometries/RoundedBoxGeometry.js");
       if (morto || !cena.current) return;

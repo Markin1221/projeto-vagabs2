@@ -42,7 +42,7 @@ def _aplicar(db: Session, e: Evento, dados: EventoIn) -> None:
 @router.get("", response_model=list[EventoOut])
 def listar(secao: str | None = None, grupo: str | None = None, gera_lancamento: bool | None = None, q: str | None = None,
            db: Session = Depends(get_db)):
-    cons = select(Evento).order_by(Evento.ordem)
+    cons = select(Evento).order_by(Evento.ordem, Evento.id)
     if secao:
         cons = cons.where(Evento.secao == secao)
     if grupo:

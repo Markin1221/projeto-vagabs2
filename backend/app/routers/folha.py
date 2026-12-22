@@ -22,12 +22,12 @@ def _processar_bytes(db: Session, conteudo: bytes, centro_custo: str | None, ocu
     """`cadastro`: o mesmo dict para todos os PDFs de um lote guarda centros e eventos já lidos do banco."""
     cadastro = {} if cadastro is None else cadastro
     try:
-        cab, df, blocos, avisos = ler_pdf(conteudo)
+        cab, resumo, blocos, avisos = ler_pdf(conteudo)
     except ValueError as e:
         raise HTTPException(422, str(e))
     except Exception:
         raise HTTPException(422, "Não consegui ler o arquivo. Ele é o PDF 'Resumo Geral' da folha?")
-    grupo = folha.detectar_grupo(df, cab["departamento"], nome_arquivo)
+    grupo = folha.detectar_grupo(resumo[0], cab["departamento"], nome_arquivo)
     # Centro de custo: o escolhido pelo usuário > o nome do arquivo > o departamento do cabeçalho do PDF
     if centro_custo:
         centro = db.scalar(select(CentroCusto).where(CentroCusto.codigo == centro_custo))
@@ -50,19 +50,19 @@ def _processar_bytes(db: Session, conteudo: bytes, centro_custo: str | None, ocu
         if do_arquivo and do_pdf and do_arquivo.codigo != do_pdf.codigo:
             avisos = [*avisos, f"O nome do arquivo indica {do_arquivo.nome}, mas o PDF diz '{cab['departamento']}'. "
                                f"Usei {do_arquivo.nome} (nome do arquivo)."]
-    if grupo == "conselho" and "Parte" in df.columns:
-        func = df[(df["Parte"] == "funcionarios") & (df["Código"] != "")]
-        if len(func):
-            itens = ", ".join(f"{r['Nome']} {r['Total']:.2f}".replace(".", ",") for _, r in func.iterrows())
+    if grupo == "conselho":
+        func = [l for l in resumo if l["Parte"] == "funcionarios" and l["Código"]]
+        if func:
+            itens = ", ".join(f"{r['Nome']} {r['Total']:.2f}".replace(".", ",") for r in func)
             avisos = [*avisos, f"Este PDF também tem funcionários ({itens}). O INSS e o PIS deles já entram nas "
                                "linhas do Conselho pelo GPS; o salário deles não gera lançamento aqui."]
     if grupo not in cadastro:
         cadastro[grupo] = folha.eventos_do_grupo(db, grupo)
     eventos = cadastro[grupo]
-    fontes = folha.montar_fontes(df, blocos)
+    fontes = folha.montar_fontes(resumo, blocos)
     cab["fontes"] = fontes
-    return (cab, df, centro, avisos, folha.montar_lancamentos(eventos, cab, fontes, centro, ocultar_zerados, grupo),
-            folha.eventos_novos(eventos, df, grupo), folha.conferencias(eventos, fontes, grupo), grupo)
+    return (cab, resumo, centro, avisos, folha.montar_lancamentos(eventos, cab, fontes, centro, ocultar_zerados, grupo),
+            folha.eventos_novos(eventos, resumo, grupo), folha.conferencias(eventos, fontes, grupo), grupo)
 
 
 @router.post("/processar")

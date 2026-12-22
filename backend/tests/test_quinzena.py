@@ -1,10 +1,6 @@
 """Quinzena: cadastros e regras. Os testes com relatórios reais ficam fora do repositório público."""
 
 
-def valores(a):
-    return {l["codigo"]: l["valor"] for l in a["linhas"]}
-
-
 def test_seed_remove_linha_de_estorno_antiga(db):
     from app.models import LinhaQuinzena
     from app.seed.carregar import carregar
@@ -64,3 +60,34 @@ def test_editar_linha_recusa_valores_invalidos(client):
     assert client.put("/quinzena/linhas/acordo", json={**base, "item": 99999}).status_code == 422
     assert client.put("/quinzena/linhas/acordo", json={**base, "descricao": "  "}).status_code == 422
     assert client.put("/quinzena/linhas/naoexiste", json=base).status_code == 404
+
+
+def _relatorio(*carros) -> bytes:
+    from io import BytesIO
+
+    from openpyxl import Workbook
+    wb = Workbook(); wb.active.append(["aba sem tabela"])
+    ws = wb.create_sheet()
+    for l in (["Remuneração"], ["Prefixo", "1 - DIESEL", None, "2 - TAXA ADMINISTRATIVA", "Liquido"], *carros, ["Total", 999, None, 999, 999], ["401", 5, None, 5, 5]):
+        ws.append(l)
+    b = BytesIO(); wb.save(b)
+    return b.getvalue()
+
+
+def test_le_relatorio_ate_a_linha_total():
+    from app import quinzena as q
+    r = q.ler_relatorio(_relatorio([401, -10.5, None, 0, 100], [None, 7, 7, 7, 7], [" 0402 ", None, None, "texto", 50.25]))
+    assert (r["n_carros"], r["liquido"]) == (2, 150.25)
+    assert r["eventos"] == [{"nome": "1 - DIESEL", "total": -10.5, "por_carro": [{"prefixo": "401", "valor": -10.5}]},
+                            {"nome": "2 - TAXA ADMINISTRATIVA", "total": 0.0, "por_carro": []}]
+
+
+def test_meio_centavo_arredonda_para_baixo():
+    from app.quinzena import _soma
+    assert (_soma([-94.4, -0.075]), _soma([0.475, 94]), _soma([0.1, 0.2]), _soma([])) == (-94.47, 94.47, 0.3, 0.0)
+
+
+def test_processa_relatorio_pela_api(client):
+    r = client.post("/quinzena/processar", files=[("arquivos", ("Interbairros.xlsx", _relatorio([401, -10.5, None, 0, 100])))],
+                    data={"data": "2026-03-20", "observacao": "x"}).json()["arquivos"][0]
+    assert r["grupo"] == "Interbairros" and r["liquido"] == 100 and r["n_carros"] == 1

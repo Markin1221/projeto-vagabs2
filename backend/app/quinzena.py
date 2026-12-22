@@ -7,23 +7,20 @@ Regras (aba Resumo da planilha):
 - Taxa administrativa (pode vir em mais de uma coluna) = Cooperativa + Sindicato, divididas pelos valores por carro;
 - Débitos de acordo saem como DÉBITO;
 - o valor do lançamento é sempre positivo (a planilha usa o valor absoluto)."""
-from __future__ import annotations
-
 import csv
 import json
 import io
 import re
 import unicodedata
 from datetime import date
+from math import copysign, fsum
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .desempenho import modulo
 from .folha import codigo_item
 from .models import Configuracao, LinhaQuinzena, RegraQuinzena
-
-pd = modulo("pandas")
+from .planilha import abas
 
 COLUNAS = ["titulo", "descricao", "tipo_lancamento", "codigo_centro_de_custo", "numero_conta", "codigo_item_despesa",
            "codigo_fonte_recurso", "id_forma_pagamento", "num_parcelas", "data_inicial", "dias_intervalo", "valor",
@@ -54,37 +51,47 @@ def config(db: Session) -> dict:
 
 
 # ---------- leitura ----------
-def ler_relatorio(conteudo: bytes) -> pd.DataFrame:
-    """Acha, em qualquer aba, a tabela com 'Prefixo' e 'Liquido' no cabeçalho; para na linha 'Total'."""
-    abas = pd.read_excel(io.BytesIO(conteudo), sheet_name=None, header=None)
-    for bruto in abas.values():
-        for i in range(min(15, len(bruto))):
-            cab = [norm(v) for v in bruto.iloc[i].tolist()]
-            if "PREFIXO" in cab and "LIQUIDO" in cab:
-                df = bruto.iloc[i + 1:].copy()
-                df.columns = [str(v).strip() if not pd.isna(v) else f"_vazia{j}" for j, v in enumerate(bruto.iloc[i])]
-                col_pref = df.columns[cab.index("PREFIXO")]
-                df = df.rename(columns={col_pref: "Prefixo", df.columns[cab.index("LIQUIDO")]: "Liquido"})
-                fim = df.index[df["Prefixo"].astype(str).str.strip().str.upper().isin(["TOTAL", "TOTAIS"])]
-                if len(fim):
-                    df = df.loc[:fim[0] - 1]
-                df = df[df["Prefixo"].notna() & (df["Prefixo"].astype(str).str.strip() != "")]
-                return df.loc[:, [c for c in df.columns if not c.startswith("_vazia")]].reset_index(drop=True)
+FIXAS = {"PREFIXO", "PRE. HISTORICO", "ANO", "LIQUIDO"}  # colunas que não são evento
+
+
+def _num(v) -> float:
+    try:
+        return 0.0 if v is None else float(v)
+    except (TypeError, ValueError):  # texto numa coluna de valor
+        return 0.0
+
+
+def _soma(valores) -> float:
+    """Soma em centavos. O relatório pode somar meio centavo exato (…,475): vai para baixo, como na planilha conferida à mão."""
+    s = fsum(valores)
+    return round(s - copysign(1e-7, s), 2) + 0.0
+
+
+def ler_relatorio(conteudo: bytes) -> dict:
+    """Acha, em qualquer aba, a tabela com 'Prefixo' e 'Liquido' no cabeçalho; para na linha 'Total'. Devolve o líquido,
+    o número de carros e os eventos (colunas): total e o valor de cada carro (só os diferentes de zero)."""
+    for linhas in abas(conteudo):
+        for i, r in enumerate(linhas[:15]):
+            cab = [norm(v) for v in r]
+            if "PREFIXO" not in cab or "LIQUIDO" not in cab:
+                continue
+            c_pref, carros = cab.index("PREFIXO"), []
+            for l in linhas[i + 1:]:
+                prefixo = "" if l[c_pref] is None else str(l[c_pref]).strip()
+                if prefixo.upper() in ("TOTAL", "TOTAIS"):
+                    break
+                if prefixo:
+                    carros.append((prefixo, l))
+            eventos = []
+            for c, nome in enumerate(r):
+                if nome is None or cab[c] in FIXAS:
+                    continue
+                valores = [(p, _num(l[c])) for p, l in carros]
+                eventos.append({"nome": str(nome).strip(), "total": _soma(v for _, v in valores),
+                                "por_carro": [{"prefixo": p, "valor": round(v, 2)} for p, v in valores if abs(v) >= 0.005]})
+            c_liq = cab.index("LIQUIDO")
+            return {"eventos": eventos, "liquido": _soma(_num(l[c_liq]) for _, l in carros), "n_carros": len(carros)}
     raise ValueError("Não achei a tabela do relatório (cabeçalho com 'Prefixo' e 'Liquido').")
-
-
-def eventos_do_relatorio(df: pd.DataFrame) -> list[dict]:
-    """Uma entrada por coluna de evento: total e o valor de cada carro (só os diferentes de zero)."""
-    fixas = {"PREFIXO", "PRE. HISTORICO", "ANO", "LIQUIDO"}
-    saida = []
-    for col in df.columns:
-        if norm(col) in fixas:
-            continue
-        valores = pd.to_numeric(df[col], errors="coerce").fillna(0.0)
-        por_carro = [{"prefixo": str(p).strip(), "valor": round(float(v), 2)}
-                     for p, v in zip(df["Prefixo"], valores) if abs(v) >= 0.005]
-        saida.append({"nome": col, "total": round(float(valores.sum()), 2), "por_carro": por_carro})
-    return saida
 
 
 def detectar_grupo(nome_arquivo: str | None, eventos: list[dict]) -> str | None:
@@ -111,15 +118,14 @@ def regra_do_evento(regras, nome: str):
     return next((r for r in regras if norm(r.padrao).startswith(n)), None)
 
 
-def processar(db: Session, df: pd.DataFrame, grupo: str, data_lanc: date, observacao: str, conta: str | None = None,
+def processar(db: Session, relatorio: dict, grupo: str, data_lanc: date, observacao: str, conta: str | None = None,
               credito_manual: float | None = None, incluir_zeradas: bool = False) -> dict:
     cfg = config(db)
     t_coop, t_sind = float(cfg.get("taxa_cooperativa", 0)), float(cfg.get("taxa_sindicato", 0))
     conta = conta or cfg.get("conta_quinzena", "")
     regras = db.scalars(select(RegraQuinzena).order_by(RegraQuinzena.ordem, RegraQuinzena.id)).all()
     linhas_cad = db.scalars(select(LinhaQuinzena).order_by(LinhaQuinzena.ordem)).all()
-    eventos = eventos_do_relatorio(df)
-    liquido = round(float(pd.to_numeric(df["Liquido"], errors="coerce").fillna(0).sum()), 2)
+    eventos, liquido = relatorio["eventos"], relatorio["liquido"]
 
     por_linha: dict[str, list] = {}
     sem_regra, saldo, taxa_eventos, terminais_ev = [], [], [], []
@@ -217,7 +223,7 @@ def processar(db: Session, df: pd.DataFrame, grupo: str, data_lanc: date, observ
     return {"grupo": grupo, "liquido": liquido, "saldo_negativo": soma_saldo, "credito_calculado": credito_calc,
             "taxa": {"total": abs(taxa_total), "carros": carros, "cooperativa": abs(coop),
                      "sindicato": abs(round(taxa_total - coop, 2))},
-            "total_quinzena": total_quinzena, "n_carros": len(df), "avisos": avisos, "problemas": problemas,
+            "total_quinzena": total_quinzena, "n_carros": relatorio["n_carros"], "avisos": avisos, "problemas": problemas,
             "eventos": [{k: e[k] for k in ("nome", "total", "linha", "regra")} for e in eventos],
             "linhas": linhas}
 
