@@ -29,12 +29,12 @@ def test_semanal_diario_e_prazo():
 
 def test_planilha_ja_vem_cadastrada(client):
     lista = {p["titulo"]: p for p in client.get("/pagamentos").json()}
-    assert len(lista) == 23
+    assert len(lista) == 9
     adv = lista["ADVOGADA FENATRAL"]
     assert adv["valor"] == 100.0 and adv["dias"] == [4] and "111.222.333-44" in adv["detalhes"]
-    assert lista["PENSÃO CAP - 57"]["dias"] == [1, 15] and lista["CARNÊ CAP - 75"]["dias"] == [22, 29]
+    assert lista["PENSÃO 01"]["dias"] == [1, 15] and lista["CARNÊ 01"]["dias"] == [22, 29]
     dia19 = client.get("/pagamentos/agenda?de=2026-11-19&ate=2026-11-19").json()
-    assert {i["titulo"] for i in dia19} == {"COMPESA", "INSS / FGTS", "TELEFONE / INTERNET", "GRANJA"}
+    assert {i["titulo"] for i in dia19} == {"ÁGUA", "INSS / FGTS", "TELEFONE / INTERNET"}
 
 
 def test_seed_v1_vira_v2(db):
@@ -45,7 +45,7 @@ def test_seed_v1_vira_v2(db):
                              inicio=date(2026, 11, 1), ativo=True))
     db.add(PagamentoAgendado(titulo="Aluguel", frequencia="MENSAL", dias="5", inicio=date(2026, 11, 1), ativo=True))
     db.flush()
-    assert carregar_pagamentos_base(db) == 21  # aluguel já existia (com outro dia: fica como está) e a Paula foi renomeada
+    assert carregar_pagamentos_base(db) == 7  # aluguel já existia (com outro dia: fica como está) e a Paula foi renomeada
     adv = db.scalar(select(PagamentoAgendado).where(PagamentoAgendado.titulo == "ADVOGADA FENATRAL"))
     assert adv.dias == "4" and float(adv.valor) == 100
     assert carregar_pagamentos_base(db) == 0
@@ -64,7 +64,7 @@ def test_cadastrar_editar_excluir(client):
                                                "fim": "2026-12-31"})
     assert r.status_code == 200 and r.json()["dias"] == [2] and r.json()["fim"] == "2026-12-31"
     assert client.delete(f"/pagamentos/{pid}").status_code == 204
-    assert len(client.get("/pagamentos").json()) == 23
+    assert len(client.get("/pagamentos").json()) == 9
 
 
 def test_hoje_atrasados_e_pagar(client):

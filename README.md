@@ -71,12 +71,11 @@ projeto-vagabs/
 │   │   ├── caixinha.py     planilha da caixinha → CSV
 │   │   ├── raiox.py …      auditoria do caixa (área restrita)
 │   │   └── acesso.py       senha de acesso do sistema
-│   └── tests/              pytest (SQLite em memória) + arquivos de exemplo em fixtures/
+│   └── tests/              pytest (SQLite em memória)
 ├── frontend/    Next.js (app router)
 │   ├── app/(sistema)/      telas do menu: folha, quinzena, extrato, caixinha, config
 │   ├── app/pagina-secreta/ área restrita (casca e senha próprias)
 │   └── public/             logos (claro/escuro)
-├── legado/      apps antigos em PyQt6 (referência da lógica já validada)
 ├── docs/        specs, planos e planilhas de referência
 └── render.yaml  blueprint do deploy da API no Render
 ```

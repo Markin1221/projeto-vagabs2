@@ -1,0 +1,200 @@
+[
+ {
+  "kw": "TAR. AGRUPADAS",
+  "nat": null,
+  "centro": "ADM01 - ADMINISTRAÇÃO",
+  "item": "048 - TAXA SOBRE PIX, FOLHA SALARIAL, TED E OUTROS",
+  "fonte": "",
+  "forma": "DESCONTO AUTOMÁTICO EM CONTA",
+  "titulo": "TARIFA BANCARIA"
+ },
+ {
+  "kw": "DEPTO ESTADUAL-DETRAN",
+  "nat": null,
+  "centro": "CTPAS - CONTAS DE PASSAGENS",
+  "item": "580 - EMPRESTIMO AO PERMISSIONÁRIO",
+  "fonte": "",
+  "forma": "Boleto",
+  "titulo": "DEBITO DE ACORDO PARA O PERMISSIONARIO"
+ },
+ {
+  "kw": "FORNECEDOR 01",
+  "nat": null,
+  "centro": "CTPAS - CONTAS DE PASSAGENS",
+  "item": "520 - FORNECEDORES A PAGAR DDA",
+  "fonte": "",
+  "forma": "Boleto",
+  "titulo": "PGTO. AO FORNECEDOR DO PERMISSIONARIO - FORNECEDOR 01"
+ },
+ {
+  "kw": "FORNECEDOR 02",
+  "nat": null,
+  "centro": "CTPAS - CONTAS DE PASSAGENS",
+  "item": "520 - FORNECEDORES A PAGAR DDA",
+  "fonte": "",
+  "forma": "Boleto",
+  "titulo": "PGTO. AO FORNECEDOR DO PERMISSIONARIO - FORNECEDOR 02"
+ },
+ {
+  "kw": "FORNECEDOR 03",
+  "nat": null,
+  "centro": "CTPAS - CONTAS DE PASSAGENS",
+  "item": "520 - FORNECEDORES A PAGAR DDA",
+  "fonte": "",
+  "forma": "Boleto",
+  "titulo": "PGTO. AO FORNECEDOR DO PERMISSIONARIO - FORNECEDOR 03"
+ },
+ {
+  "kw": "FORNECEDOR 04",
+  "nat": null,
+  "centro": "CTPAS - CONTAS DE PASSAGENS",
+  "item": "520 - FORNECEDORES A PAGAR DDA",
+  "fonte": "",
+  "forma": "Boleto",
+  "titulo": "PGTO. AO FORNECEDOR DO PERMISSIONARIO - FORNECEDOR 04"
+ },
+ {
+  "kw": "FORNECEDOR 05",
+  "nat": null,
+  "centro": "CTPAS - CONTAS DE PASSAGENS",
+  "item": "520 - FORNECEDORES A PAGAR DDA",
+  "fonte": "",
+  "forma": "Boleto",
+  "titulo": "PGTO. AO FORNECEDOR DO PERMISSIONARIO - FORNECEDOR 05"
+ },
+ {
+  "kw": "FORNECEDOR 06",
+  "nat": null,
+  "centro": "CTPAS - CONTAS DE PASSAGENS",
+  "item": "520 - FORNECEDORES A PAGAR DDA",
+  "fonte": "",
+  "forma": "Boleto",
+  "titulo": "PGTO. AO FORNECEDOR DO PERMISSIONARIO - FORNECEDOR 06"
+ },
+ {
+  "kw": "FORNECEDOR 07",
+  "nat": null,
+  "centro": "CTPAS - CONTAS DE PASSAGENS",
+  "item": "520 - FORNECEDORES A PAGAR DDA",
+  "fonte": "",
+  "forma": "Boleto",
+  "titulo": "PGTO. AO FORNECEDOR DO PERMISSIONARIO - FORNECEDOR 07"
+ },
+ {
+  "kw": "FORNECEDOR 08",
+  "nat": null,
+  "centro": "CTPAS - CONTAS DE PASSAGENS",
+  "item": "520 - FORNECEDORES A PAGAR DDA",
+  "fonte": "",
+  "forma": "Boleto",
+  "titulo": "PGTO. AO FORNECEDOR DO PERMISSIONARIO - FORNECEDOR 08"
+ },
+ {
+  "kw": "FORNECEDOR 09",
+  "nat": null,
+  "centro": "CTPAS - CONTAS DE PASSAGENS",
+  "item": "520 - FORNECEDORES A PAGAR DDA",
+  "fonte": "",
+  "forma": "Boleto",
+  "titulo": "PGTO. AO FORNECEDOR DO PERMISSIONARIO - FORNECEDOR 09"
+ },
+ {
+  "kw": "ACORDO PERMISSIONARIO",
+  "nat": null,
+  "centro": "CTPAS - CONTAS DE PASSAGENS",
+  "item": "580 - EMPRESTIMO AO PERMISSIONÁRIO",
+  "fonte": "",
+  "forma": "Transferência Bancária",
+  "titulo": "ACORDO COM PERMISSIONARIO"
+ },
+ {
+  "kw": "FORNECEDOR 10",
+  "nat": null,
+  "centro": "CTPAS - CONTAS DE PASSAGENS",
+  "item": "520 - FORNECEDORES A PAGAR DDA",
+  "fonte": "",
+  "forma": "Boleto",
+  "titulo": "PGTO. AO FORNECEDOR DO PERMISSIONARIO - FORNECEDOR 10"
+ },
+ {
+  "kw": "COBRANCA REFERENTE",
+  "nat": null,
+  "centro": "ADM01 - ADMINISTRAÇÃO",
+  "item": "048 - TAXA SOBRE PIX, FOLHA SALARIAL, TED E OUTROS",
+  "fonte": "",
+  "forma": "DESCONTO AUTOMÁTICO EM CONTA",
+  "titulo": "TARIFA DE PAGAMENTO SALARIAL"
+ },
+ {
+  "kw": "PENSAO ALIMENTICIA",
+  "nat": null,
+  "centro": "CTPAS - CONTAS DE PASSAGENS",
+  "item": "505 - PENSÃO ALIMENTÍCIA A PAGAR",
+  "fonte": "",
+  "forma": "Pix",
+  "titulo": "PAGAMENTO DE PENSAO ALIMENTICIA DO PERMISSIONARIO"
+ },
+ {
+  "kw": "FENATRAL FED",
+  "nat": null,
+  "centro": "ADM01 - ADMINISTRAÇÃO",
+  "item": "042 - CONTRIBUIÇÃO SIDICAIS (FENATRACOOP, OCB, ANTP)",
+  "fonte": "",
+  "forma": "Boleto",
+  "titulo": "FENATRAL"
+ },
+ {
+  "kw": "ENERGIA ELETRICA",
+  "nat": null,
+  "centro": "ADM01 - ADMINISTRAÇÃO",
+  "item": "025 - ENERGIA ELETRICA",
+  "fonte": "",
+  "forma": "Boleto",
+  "titulo": "ENERGIA ELETRICA"
+ },
+ {
+  "kw": "SEGURANCA DO TRABALHO",
+  "nat": null,
+  "centro": "ADM01 - ADMINISTRAÇÃO",
+  "item": "029 - PREVENTIVA - SEGURANÇA DO TRABALHO",
+  "fonte": "",
+  "forma": "Boleto",
+  "titulo": "SEGURANÇA DO TRABALHO"
+ },
+ {
+  "kw": "TBI",
+  "nat": "DEBITO",
+  "centro": "CTPAS - CONTAS DE PASSAGENS",
+  "item": "521 - TRANSFERÊNCIAS ENTRE BANCOS",
+  "fonte": "",
+  "forma": "Transferência Bancária",
+  "titulo": "AMORTIZAÇAO DA CONTA GARANTIDA"
+ },
+ {
+  "kw": "TBI",
+  "nat": "CREDITO",
+  "centro": "CTPAS - CONTAS DE PASSAGENS",
+  "item": "",
+  "fonte": "14 - TED ENTRE BANCOS",
+  "forma": "",
+  "titulo": "EMPRESTIMO DA CONTA GARANTIDA"
+ },
+ {
+  "kw": "USO CONTA",
+  "nat": "CREDITO",
+  "centro": "CTPAS - CONTAS DE PASSAGENS",
+  "item": "",
+  "fonte": "14 - TED ENTRE BANCOS",
+  "forma": "",
+  "titulo": "EMPRESTIMO DA CONTA GARANTIDA"
+ },
+ {
+  "kw": "PAGAMENTO CONTA",
+  "nat": "DEBITO",
+  "centro": "CTPAS - CONTAS DE PASSAGENS",
+  "item": "521 - TRANSFERÊNCIAS ENTRE BANCOS",
+  "fonte": "",
+  "forma": "Transferência Bancária",
+  "titulo": "AMORTIZAÇAO DA CONTA GARANTIDA"
+ }
+]

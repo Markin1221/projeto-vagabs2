@@ -51,13 +51,3 @@ def test_excluir_evento_e_apelido(client):
     assert client.delete(f"/eventos/{e['id']}").status_code == 204
     assert client.get(f"/eventos/{e['id']}").status_code == 404
     assert client.delete(f"/eventos/{e['id']}").status_code == 404
-
-
-def test_desativar_evento_tira_do_csv(client):
-    from pathlib import Path
-    pdf = Path(__file__).parent / "fixtures" / "folha_oficina_08.pdf"
-    e = client.get("/eventos", params={"q": "Salário Base"}).json()[0]
-    corpo = {k: v for k, v in e.items() if k not in ("id", "apelidos", "apelidos_ids")}
-    assert client.put(f"/eventos/{e['id']}", json={**corpo, "ativo": False}).json()["ativo"] is False
-    linhas = client.post("/folha/processar", files={"arquivo": ("o.pdf", pdf.read_bytes(), "application/pdf")}).json()["linhas"]
-    assert "Salário Base" not in [l["descricao"] for l in linhas]

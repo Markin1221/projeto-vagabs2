@@ -86,7 +86,7 @@ Cada tipo de guia é um item de `TIPOS` em `app/guias.py`, com quatro partes:
   e `"-"` para subtrair;
 - a regex da competência.
 
-Para suportar uma guia nova, acrescente um item e um PDF de exemplo em `tests/fixtures/`.
+Para suportar uma guia nova, acrescente um item em `TIPOS`.
 
 ## Quinzena dos permissionários
 
@@ -160,6 +160,5 @@ Rotas: `/resumos/custos` (`GET`/`PUT`, mais `/texto` e `/planilha`), `POST /resu
 
 ## Testes
 
-`pytest` sobe a API com SQLite em memória e o seed carregado. Os PDFs e planilhas de exemplo ficam em
-`tests/fixtures/`: folhas de agosto, os Sócios de julho, guias de julho e relatórios da quinzena. Ao mexer numa
-regra, rode os testes: eles comparam valores com as planilhas conferidas à mão.
+`pytest` sobe a API com SQLite em memória e o seed carregado. Todos os dados deste
+repositório são inventados. Os testes que comparam com documentos reais (folha, guias, quinzena) ficam fora dele.

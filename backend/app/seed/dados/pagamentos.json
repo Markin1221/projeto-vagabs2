@@ -1,0 +1,92 @@
+[
+ {
+  "titulo": "PENSÃO 01",
+  "detalhes": null,
+  "valor": null,
+  "frequencia": "MENSAL",
+  "dias": "1,15",
+  "inicio": "2026-11-01",
+  "fim": null,
+  "observacao": null
+ },
+ {
+  "titulo": "ALUGUEL",
+  "detalhes": null,
+  "valor": null,
+  "frequencia": "MENSAL",
+  "dias": "4",
+  "inicio": "2026-11-01",
+  "fim": null,
+  "observacao": null
+ },
+ {
+  "titulo": "ADVOGADA FENATRAL",
+  "detalhes": "Paula · PIX 111.222.333-44",
+  "valor": 100.0,
+  "frequencia": "MENSAL",
+  "dias": "4",
+  "inicio": "2026-11-01",
+  "fim": null,
+  "observacao": null
+ },
+ {
+  "titulo": "PLANO DE SAÚDE",
+  "detalhes": null,
+  "valor": null,
+  "frequencia": "MENSAL",
+  "dias": "8",
+  "inicio": "2026-11-01",
+  "fim": null,
+  "observacao": null
+ },
+ {
+  "titulo": "CARNÊ 01",
+  "detalhes": null,
+  "valor": null,
+  "frequencia": "MENSAL",
+  "dias": "22,29",
+  "inicio": "2026-11-01",
+  "fim": null,
+  "observacao": null
+ },
+ {
+  "titulo": "ÁGUA",
+  "detalhes": null,
+  "valor": null,
+  "frequencia": "MENSAL",
+  "dias": "19",
+  "inicio": "2026-11-01",
+  "fim": null,
+  "observacao": null
+ },
+ {
+  "titulo": "INSS / FGTS",
+  "detalhes": null,
+  "valor": null,
+  "frequencia": "MENSAL",
+  "dias": "19",
+  "inicio": "2026-11-01",
+  "fim": null,
+  "observacao": null
+ },
+ {
+  "titulo": "TELEFONE / INTERNET",
+  "detalhes": null,
+  "valor": null,
+  "frequencia": "MENSAL",
+  "dias": "19",
+  "inicio": "2026-11-01",
+  "fim": null,
+  "observacao": null
+ },
+ {
+  "titulo": "ENERGIA",
+  "detalhes": null,
+  "valor": null,
+  "frequencia": "MENSAL",
+  "dias": "25",
+  "inicio": "2026-11-01",
+  "fim": null,
+  "observacao": null
+ }
+]

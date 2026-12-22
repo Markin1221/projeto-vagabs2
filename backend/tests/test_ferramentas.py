@@ -68,7 +68,7 @@ def test_classificador(client):
 
 def test_regras_crud(client):
     n = len(client.get("/regras").json())
-    assert n >= 50
+    assert n > 0
     nova = client.post("/regras", json={"kw": "MISTERIO", "centro": "ADM01 - ADMINISTRAÇÃO", "item": "070 - Z"})
     assert nova.status_code == 201
     assert client.post("/regras", json={"kw": "misterio", "centro": "A"}).status_code == 409
