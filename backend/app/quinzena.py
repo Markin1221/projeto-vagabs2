@@ -7,6 +7,8 @@ Regras (aba Resumo da planilha):
 - Taxa administrativa (pode vir em mais de uma coluna) = Cooperativa + Sindicato, divididas pelos valores por carro;
 - Débitos de acordo saem como DÉBITO;
 - o valor do lançamento é sempre positivo (a planilha usa o valor absoluto)."""
+from __future__ import annotations
+
 import csv
 import json
 import io
@@ -14,12 +16,14 @@ import re
 import unicodedata
 from datetime import date
 
-import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .desempenho import modulo
 from .folha import codigo_item
 from .models import Configuracao, LinhaQuinzena, RegraQuinzena
+
+pd = modulo("pandas")
 
 COLUNAS = ["titulo", "descricao", "tipo_lancamento", "codigo_centro_de_custo", "numero_conta", "codigo_item_despesa",
            "codigo_fonte_recurso", "id_forma_pagamento", "num_parcelas", "data_inicial", "dias_intervalo", "valor",

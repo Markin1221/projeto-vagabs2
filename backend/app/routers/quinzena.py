@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from .. import quinzena as q
 from ..db import get_db
+from ..desempenho import vez_na_fila
 from ..models import CentroCusto, Configuracao, ItemDespesa, LinhaQuinzena, RegraQuinzena
 
 router = APIRouter(prefix="/quinzena", tags=["quinzena"])
@@ -195,7 +196,7 @@ def _iso(linha: dict) -> dict:
     return {**linha, "data_inicial": linha["data_inicial"].isoformat()}
 
 
-@router.post("/processar")
+@router.post("/processar", dependencies=[Depends(vez_na_fila)])
 def processar(arquivos: list[UploadFile] = File(...), grupos: list[str] = Form(default=[]),
                     creditos: list[str] = Form(default=[]), data: date = Form(...), observacao: str = Form(...),
                     conta: str | None = Form(None), incluir_zeradas: bool = Form(False), db: Session = Depends(get_db)):
@@ -216,7 +217,7 @@ def processar(arquivos: list[UploadFile] = File(...), grupos: list[str] = Form(d
     return {"arquivos": saida}
 
 
-@router.post("/gerar")
+@router.post("/gerar", dependencies=[Depends(vez_na_fila)])
 def gerar(arquivos: list[UploadFile] = File(...), grupos: list[str] = Form(default=[]),
                 creditos: list[str] = Form(default=[]), data: date = Form(...), observacao: str = Form(...),
                 conta: str | None = Form(None), incluir_zeradas: bool = Form(False), formato: str = Form("xlsx"),

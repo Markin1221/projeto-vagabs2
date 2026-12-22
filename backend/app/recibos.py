@@ -2,11 +2,14 @@
 
 Cada página traz o recibo duas vezes (duas vias): só a primeira é lida. Vencimento × desconto sai da posição
 do valor (coluna "Vencimentos" ou "Descontos" do cabeçalho)."""
+import hashlib
+import pickle
 import re
-
-import pdfplumber
+from collections import OrderedDict
+from pathlib import Path
 
 from .leitor_pdf import agrupar_linhas, br_para_float
+from .pdf import paginas
 
 VALOR = re.compile(r"^\d{1,3}(\.\d{3})*,\d{2}$")
 HORAS = re.compile(r"^(\d+):(\d{2})$")
@@ -120,20 +123,47 @@ def _tipo(recibos: list[dict]) -> str:
     return "mensal"
 
 
-def ler_recibos(pdf_path) -> dict:
-    recibos, ignoradas = [], []
-    with pdfplumber.open(pdf_path) as pdf:
-        for i, page in enumerate(pdf.pages):
-            r = _ler_pagina(page, i)
-            if r and r["codigo"]:
-                recibos.append(r)
-            else:
-                ignoradas.append(i + 1)  # página que não deu para ler: a tela avisa (senão alguém some da folha)
+def _fecha(r: dict | None) -> bool:
+    """A página foi lida e a soma dos eventos bate com os totais impressos nela."""
+    if not r or not r["codigo"]:
+        return False
+    soma = {t: sum(e["valor"] for e in r["eventos"] if e["tipo"] == t) for t in "VD"}
+    return abs(soma["V"] - r["total_vencimentos"]) < 0.02 and abs(soma["D"] - r["total_descontos"]) < 0.02
+
+
+_lidos: OrderedDict[str, bytes] = OrderedDict()  # últimos PDFs lidos: conferir de novo ou gerar a planilha não relê
+MAX_LIDOS = 8
+
+
+def ler_recibos(pdf) -> dict:
+    """`pdf`: bytes ou caminho. O resultado dos últimos PDFs fica só na memória (some quando a API reinicia)."""
+    if not isinstance(pdf, bytes):
+        pdf = Path(pdf).read_bytes()
+    chave = hashlib.sha256(pdf).hexdigest()
+    guardado = _lidos.get(chave)
+    if guardado is None:
+        guardado = pickle.dumps(_ler_recibos(pdf))
+    _lidos[chave] = guardado
+    _lidos.move_to_end(chave)
+    while len(_lidos) > MAX_LIDOS:
+        _lidos.popitem(last=False)
+    return pickle.loads(guardado)  # cópia nova a cada vez: quem recebe pode mexer
+
+
+def _ler_recibos(pdf: bytes) -> dict:
+    lidas = [_ler_pagina(page, i) for i, page in enumerate(paginas(pdf))]
+    if not all(map(_fecha, lidas)):  # confirma com a leitura exata só as páginas que não fecharam
+        for i, page in enumerate(paginas(pdf, exato=True)):
+            if not _fecha(lidas[i]):
+                lidas[i] = _ler_pagina(page, i)
+    recibos = [r for r in lidas if r and r["codigo"]]
+    # página que não deu para ler: a tela avisa (senão alguém some da folha)
+    ignoradas = [i + 1 for i, r in enumerate(lidas) if not (r and r["codigo"])]
     if not recibos:
         raise ReciboInvalido("Esse PDF não parece ser de recibos.")
     m = PERIODO.search(recibos[0]["periodo"])
     return {"competencia": f"{m.group(2)}/{m.group(3)}" if m else "", "tipo": _tipo(recibos), "recibos": recibos,
-            "paginas_ignoradas": ignoradas, "total_paginas": i + 1}
+            "paginas_ignoradas": ignoradas, "total_paginas": len(lidas)}
 
 
 def _tipo_certo(lido: dict) -> str | None:

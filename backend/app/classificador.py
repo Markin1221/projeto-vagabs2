@@ -1,12 +1,16 @@
 """Classificador do extrato do DDATA Sol (base): regra explícita → já preenchido no Sol → heurísticas simples
 → manual. O aprendizado por histórico (padrões/favorecidos) do script antigo ainda não foi trazido."""
+from __future__ import annotations
+
 import io
 
-import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .desempenho import modulo
 from .models import RegraClassificacao
+
+pd = modulo("pandas")
 
 COLS = ["data", "banco", "origem", "tipo", "titulo", "descricao", "centro", "item", "fonte", "valor", "saldo", "obs"]
 _TEXTO = ["data", "banco", "origem", "tipo", "titulo", "descricao", "centro", "item", "fonte", "obs"]
@@ -39,16 +43,16 @@ def _casar(regras, texto, tipo):
     t = (texto or "").upper()
     nat = "DEBITO" if (tipo or "").upper().startswith("DEB") or (tipo or "").upper().startswith("DÉB") else "CREDITO"
     for r in regras:
-        if r.kw.upper() in t and (r.nat is None or r.nat == nat):
-            return r
+        if r[0] in t and (r[1].nat is None or r[1].nat == nat):
+            return r[1]
     return None
 
 
 def classificar(db: Session, df: pd.DataFrame) -> list[dict]:
-    regras = db.scalars(select(RegraClassificacao).order_by(RegraClassificacao.id)).all()
+    regras = [(r.kw.upper(), r) for r in db.scalars(select(RegraClassificacao).order_by(RegraClassificacao.id))]
     saida = []
-    for _, l in df.iterrows():
-        l = l.where(l.notna(), None)  # NaN do pandas vira None (NaN é "verdadeiro" em um if)
+    # NaN do pandas vira None (NaN é "verdadeiro" em um if)
+    for l in df.astype(object).where(df.notna(), None).to_dict("records"):
         titulo, desc = l["titulo"] or "", l["descricao"] or ""
         linha = {"linha_origem": int(l["linha_origem"]), "data": l["data"], "tipo": l["tipo"], "origem": l["origem"],
                  "titulo": titulo, "descricao": desc, "valor": None if l["valor"] is None else float(l["valor"]),

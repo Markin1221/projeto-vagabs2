@@ -2,21 +2,18 @@
 import io
 import json
 import re
-import tempfile
 from datetime import date
-from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
-from openpyxl import load_workbook
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..conferencia_folha import calendario, conferir, texto_contadora
 from ..db import get_db
-from ..folha_pagamento_xlsx import gerar_planilha, titulo
+from ..desempenho import vez_na_fila
 from ..models import Funcionario, ParametroFolha
 from ..nomes import casar_nome, chave_pessoa, nome_pessoa
 from ..recibos import ReciboInvalido, juntar, ler_recibos
@@ -69,16 +66,13 @@ def _parametros(db: Session) -> dict:
 
 def _ler_pdfs(arquivos: list[UploadFile]) -> dict:
     lidos = []
-    with tempfile.TemporaryDirectory() as pasta:
-        for i, a in enumerate(arquivos):
-            caminho = Path(pasta) / f"{i}.pdf"
-            caminho.write_bytes(a.file.read())
-            try:
-                lidos.append(ler_recibos(caminho))
-            except ReciboInvalido as e:
-                raise HTTPException(422, str(e))
-            except Exception:
-                raise HTTPException(422, "Esse PDF não parece ser de recibos.")
+    for a in arquivos:
+        try:
+            lidos.append(ler_recibos(a.file.read()))
+        except ReciboInvalido as e:
+            raise HTTPException(422, str(e))
+        except Exception:
+            raise HTTPException(422, "Esse PDF não parece ser de recibos.")
     try:
         return juntar(lidos)
     except ReciboInvalido as e:
@@ -128,7 +122,7 @@ def _conferir(db: Session, arquivos, dias_uteis=None, dom_fer=None) -> dict:
     return out
 
 
-@router.post("/conferir")
+@router.post("/conferir", dependencies=[Depends(vez_na_fila)])
 def rota_conferir(arquivos: list[UploadFile] = File(...), dias_uteis: int | None = Form(None), dom_fer: int | None = Form(None),
                   db: Session = Depends(get_db)):
     return _conferir(db, arquivos, dias_uteis, dom_fer)
@@ -145,10 +139,11 @@ def rota_texto(d: TextoIn):
     return {"texto": texto_contadora(d.itens, d.tipo, d.competencia)}
 
 
-@router.post("/planilha")
+@router.post("/planilha", dependencies=[Depends(vez_na_fila)])
 def rota_planilha(arquivos: list[UploadFile] = File(...), extras: str = Form("[]"), fora: str = Form("{}"),
                   forcar: bool = Form(False), dias_uteis: int | None = Form(None), dom_fer: int | None = Form(None),
                   db: Session = Depends(get_db)):
+    from ..folha_pagamento_xlsx import gerar_planilha, titulo
     conf = _conferir(db, arquivos, dias_uteis, dom_fer)
     if conf["totais"]["erro"] and not forcar:
         raise HTTPException(409, "A folha ainda tem erros. Mande o texto para a contadora ou gere mesmo assim.")
@@ -215,11 +210,10 @@ class SalariosIn(BaseModel):
 
 @router.post("/funcionarios/atualizar-salarios")
 def atualizar_salarios(d: SalariosIn, db: Session = Depends(get_db)):
+    salarios = {i["codigo_folha"]: i["salario"] for i in d.itens}
     n = 0
-    for i in d.itens:
-        f = db.scalar(select(Funcionario).where(Funcionario.codigo_folha == i["codigo_folha"]))
-        if f:
-            f.salario, n = i["salario"], n + 1
+    for f in db.scalars(select(Funcionario).where(Funcionario.codigo_folha.in_(salarios))):
+        f.salario, n = salarios[f.codigo_folha], n + 1
     db.commit()
     return {"atualizados": n}
 
@@ -232,6 +226,11 @@ class VincularIn(BaseModel):
     cargo: str = ""
 
 
+def _novo(d: VincularIn) -> Funcionario:
+    return Funcionario(nome=nome_pessoa(d.nome_pdf), cargo=d.cargo, salario=d.salario, codigo_folha=d.codigo_folha,
+                       aprendiz="aprendiz" in d.cargo.lower())
+
+
 @router.post("/vincular")
 def vincular(d: VincularIn, db: Session = Depends(get_db)):
     _codigo_livre(db, d.codigo_folha, d.funcionario_id)
@@ -239,12 +238,23 @@ def vincular(d: VincularIn, db: Session = Depends(get_db)):
         f = db.get(Funcionario, d.funcionario_id)
         if not f:
             raise HTTPException(404, "Funcionário não encontrado")
+        f.codigo_folha, f.fora_da_folha = d.codigo_folha, False
     else:
-        f = Funcionario(nome=nome_pessoa(d.nome_pdf), cargo=d.cargo, salario=d.salario, aprendiz="aprendiz" in d.cargo.lower())
+        f = _novo(d)
         db.add(f)
-    f.codigo_folha, f.fora_da_folha = d.codigo_folha, False
     db.commit()
     return _out(f)
+
+
+@router.post("/criar-todos")
+def criar_todos(itens: list[VincularIn], db: Session = Depends(get_db)):
+    """Cadastra de uma vez quem está nos recibos: ou entram todos, ou nenhum. Quem já tem cadastro é pulado."""
+    novos = {d.codigo_folha: d for d in itens}
+    for codigo in db.scalars(select(Funcionario.codigo_folha).where(Funcionario.codigo_folha.in_(novos))):
+        del novos[codigo]
+    db.add_all(map(_novo, novos.values()))
+    db.commit()
+    return {"criados": len(novos)}
 
 
 @router.get("/parametros")
@@ -420,8 +430,9 @@ def _importar_conferencia(wb, imp: _Importador):
                 f.plano_odonto, f.plano_saude = round(_num(row[1]), 2), round(_num(row[2]), 2)
 
 
-@router.post("/funcionarios/importar")
+@router.post("/funcionarios/importar", dependencies=[Depends(vez_na_fila)])
 def importar(arquivo: UploadFile = File(...), db: Session = Depends(get_db)):
+    from openpyxl import load_workbook
     try:
         wb = load_workbook(io.BytesIO(arquivo.file.read()), data_only=True)
     except Exception:

@@ -1,8 +1,6 @@
 import io
 import re
-import tempfile
 import zipfile
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
@@ -11,24 +9,24 @@ from sqlalchemy.orm import Session
 
 from .. import folha, guias
 from ..db import get_db
-from ..leitor_pdf import ler_pdf
+from ..desempenho import vez_na_fila
+from ..leitor_pdf import ler_pdf, recorte_png
 from ..models import CentroCusto
 
-router = APIRouter(prefix="/folha", tags=["folha"])
+router = APIRouter(prefix="/folha", tags=["folha"], dependencies=[Depends(vez_na_fila)])
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 def _processar_bytes(db: Session, conteudo: bytes, centro_custo: str | None, ocultar_zerados: bool = False,
-                     nome_arquivo: str | None = None):
-    with tempfile.TemporaryDirectory() as pasta:
-        caminho = Path(pasta) / "folha.pdf"
-        caminho.write_bytes(conteudo)
-        try:
-            cab, df, blocos, avisos = ler_pdf(str(caminho))
-        except ValueError as e:
-            raise HTTPException(422, str(e))
-        except Exception:
-            raise HTTPException(422, "Não consegui ler o arquivo. Ele é o PDF 'Resumo Geral' da folha?")
+                     nome_arquivo: str | None = None, cadastro: dict | None = None):
+    """`cadastro`: o mesmo dict para todos os PDFs de um lote guarda centros e eventos já lidos do banco."""
+    cadastro = {} if cadastro is None else cadastro
+    try:
+        cab, df, blocos, avisos = ler_pdf(conteudo)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    except Exception:
+        raise HTTPException(422, "Não consegui ler o arquivo. Ele é o PDF 'Resumo Geral' da folha?")
     grupo = folha.detectar_grupo(df, cab["departamento"], nome_arquivo)
     # Centro de custo: o escolhido pelo usuário > o nome do arquivo > o departamento do cabeçalho do PDF
     if centro_custo:
@@ -40,8 +38,10 @@ def _processar_bytes(db: Session, conteudo: bytes, centro_custo: str | None, ocu
         centro = db.scalar(select(CentroCusto).where(CentroCusto.codigo == folha.CENTRO_CONSELHO))
         cab["origem_centro"] = "padrão dos Sócios"
     else:
-        do_arquivo = folha.sugerir_centro_por_arquivo(db, nome_arquivo)
-        do_pdf = folha.sugerir_centro(db, cab["departamento"])
+        if "centros" not in cadastro:
+            cadastro["centros"] = folha.departamentos(db)
+        do_arquivo = folha.sugerir_centro_por_arquivo(cadastro["centros"], nome_arquivo)
+        do_pdf = folha.sugerir_centro(cadastro["centros"], cab["departamento"])
         centro = do_arquivo or do_pdf
         if not centro:
             raise HTTPException(422, f"Não sei o centro de custo: o departamento '{cab['departamento']}' do PDF e o "
@@ -56,10 +56,13 @@ def _processar_bytes(db: Session, conteudo: bytes, centro_custo: str | None, ocu
             itens = ", ".join(f"{r['Nome']} {r['Total']:.2f}".replace(".", ",") for _, r in func.iterrows())
             avisos = [*avisos, f"Este PDF também tem funcionários ({itens}). O INSS e o PIS deles já entram nas "
                                "linhas do Conselho pelo GPS; o salário deles não gera lançamento aqui."]
+    if grupo not in cadastro:
+        cadastro[grupo] = folha.eventos_do_grupo(db, grupo)
+    eventos = cadastro[grupo]
     fontes = folha.montar_fontes(df, blocos)
     cab["fontes"] = fontes
-    return (cab, df, centro, avisos, folha.montar_lancamentos(db, cab, fontes, centro, ocultar_zerados, grupo),
-            folha.eventos_novos(db, df, grupo), folha.conferencias(db, fontes, grupo), grupo)
+    return (cab, df, centro, avisos, folha.montar_lancamentos(eventos, cab, fontes, centro, ocultar_zerados, grupo),
+            folha.eventos_novos(eventos, df, grupo), folha.conferencias(eventos, fontes, grupo), grupo)
 
 
 @router.post("/processar")
@@ -124,7 +127,7 @@ def processar_lote(arquivos: list[UploadFile] = File(...), centros: list[str] = 
     """Pré-checagem de cada PDF: centro, período, linhas, conferências e `problemas` (o que bloqueia a geração).
     Um PDF com erro não derruba os outros. `centros[i]` (opcional, vazio = detectar) é o centro do i-ésimo arquivo.
     PDFs de guia (FGTS Digital...) não viram lançamento: entram em `guias`, conferidos contra a soma das folhas."""
-    saida, folhas_lidas, guias_lidas = [], [], []
+    saida, folhas_lidas, guias_lidas, cadastro = [], [], [], {}
     for i, arq in enumerate(arquivos):
         conteudo = arq.file.read()
         guia = guias.ler_guia(conteudo)
@@ -137,7 +140,7 @@ def processar_lote(arquivos: list[UploadFile] = File(...), centros: list[str] = 
         centro_i = centros[i] if i < len(centros) and centros[i] else None
         try:
             cab, _, centro, avisos, linhas, novos, conf, grupo = _processar_bytes(
-                db, conteudo, centro_i, ocultar_zerados, arq.filename)
+                db, conteudo, centro_i, ocultar_zerados, arq.filename, cadastro)
         except HTTPException as e:
             saida.append({"arquivo": arq.filename, "tipo": "folha", "ok": False, "erro": e.detail,
                           "problemas": [{"tipo": "leitura", "titulo": "Não foi possível ler o arquivo",
@@ -173,14 +176,10 @@ def processar_lote(arquivos: list[UploadFile] = File(...), centros: list[str] = 
 def trecho(arquivo: UploadFile = File(...), nome: str = Form(...), origem: str = Form("resumo"),
                  valor: float | None = Form(None)):
     """Imagem (PNG) do pedaço do PDF onde o evento aparece, com a linha destacada."""
-    from ..leitor_pdf import recorte_png
-    with tempfile.TemporaryDirectory() as pasta:
-        caminho = Path(pasta) / "folha.pdf"
-        caminho.write_bytes(arquivo.file.read())
-        try:
-            png = recorte_png(str(caminho), nome, origem, valor)
-        except Exception:
-            raise HTTPException(422, "Não consegui abrir o PDF")
+    try:
+        png = recorte_png(arquivo.file.read(), nome, origem, valor)
+    except Exception:
+        raise HTTPException(422, "Não consegui abrir o PDF")
     if png is None:
         raise HTTPException(404, f"Não achei '{nome}' no PDF")
     return Response(png, media_type="image/png")
@@ -191,7 +190,7 @@ def baixar_zip(arquivos: list[UploadFile] = File(...), centros: list[str] = Form
                      separador: str = Form(";"), decimal: str = Form(","), ocultar_zerados: bool = Form(False),
                      formato: str = Form("csv"), db: Session = Depends(get_db)):
     """ZIP com um CSV (ou Excel, `formato=xlsx`) por PDF enviado. PDFs com erro ficam de fora e são listados em LEIAME-erros.txt."""
-    buf, usados, erros = io.BytesIO(), {}, []
+    buf, usados, erros, cadastro = io.BytesIO(), {}, [], {}
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for i, arq in enumerate(arquivos):
             centro_i = centros[i] if i < len(centros) and centros[i] else None
@@ -200,7 +199,7 @@ def baixar_zip(arquivos: list[UploadFile] = File(...), centros: list[str] = Form
                 continue  # guia de recolhimento: só serve para conferência
             try:
                 cab, _, centro, _, linhas, _, _, grupo = _processar_bytes(db, conteudo, centro_i,
-                                                                         ocultar_zerados, arq.filename)
+                                                                         ocultar_zerados, arq.filename, cadastro)
             except HTTPException as e:
                 erros.append(f"{arq.filename}: {e.detail}")
                 continue

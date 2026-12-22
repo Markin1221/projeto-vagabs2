@@ -4,8 +4,8 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
-from sqlalchemy.orm import Session
+from sqlalchemy import delete, select, update
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ..db import get_db
 from ..nomes import chave_pessoa, nome_pessoa
@@ -119,8 +119,13 @@ def _produto(db: Session, pid: int) -> ProdutoEstoque:
 
 @router.get("/produtos", response_model=list[ProdutoOut])
 def listar_produtos(todos: bool = False, db: Session = Depends(get_db)):
-    q = select(ProdutoEstoque).order_by(ProdutoEstoque.nome)
+    q = select(ProdutoEstoque).options(selectinload(ProdutoEstoque.tamanhos)).order_by(ProdutoEstoque.nome)
     return db.scalars(q if todos else q.where(ProdutoEstoque.ativo.is_(True))).all()
+
+
+def _carregar(db: Session, itens) -> list[ProdutoEstoque]:
+    ids = {it.produto_id for it in itens}
+    return db.scalars(select(ProdutoEstoque).where(ProdutoEstoque.id.in_(ids)).options(selectinload(ProdutoEstoque.tamanhos))).all()
 
 
 def _validar_produto(d: ProdutoIn, db: Session, pid: int | None = None) -> str:
@@ -200,9 +205,10 @@ def _tam_do_mov(m: MovimentoEstoque) -> TamanhoEstoque | None:
 
 def _movimentar(db: Session, p: ProdutoEstoque, tipo: str, qtd: int, pessoa: str | None, dt: date | None,
                 obs: str | None = None, pedido_id: int | None = None, tamanho: str | None = None) -> MovimentoEstoque:
+    """`pessoa` já vem na grafia certa (pessoa_canonica)."""
     if tipo not in ("ENTRADA", "SAIDA"):
         raise HTTPException(422, "Tipo deve ser ENTRADA ou SAIDA")
-    pessoa = pessoa_canonica(db, pessoa) or None
+    pessoa = pessoa or None
     if tipo == "SAIDA" and not pessoa:
         raise HTTPException(422, "Na saída, informe quem pegou")
     tam = _tam(p, tamanho, criar=tipo == "ENTRADA")  # entrada de um tamanho novo já cadastra o tamanho
@@ -217,7 +223,7 @@ def _movimentar(db: Session, p: ProdutoEstoque, tipo: str, qtd: int, pessoa: str
 @router.get("/movimentos", response_model=list[MovimentoOut])
 def listar_movimentos(pessoa: str | None = None, produto_id: int | None = None, tipo: str | None = None,
                       limite: int = 300, db: Session = Depends(get_db)):
-    q = select(MovimentoEstoque).order_by(MovimentoEstoque.data.desc(), MovimentoEstoque.id.desc()).limit(limite)
+    q = select(MovimentoEstoque).options(joinedload(MovimentoEstoque.produto)).order_by(MovimentoEstoque.data.desc(), MovimentoEstoque.id.desc()).limit(limite)
     if pessoa:
         q = q.where(MovimentoEstoque.pessoa == pessoa_canonica(db, pessoa))
     if produto_id:
@@ -230,7 +236,8 @@ def listar_movimentos(pessoa: str | None = None, produto_id: int | None = None, 
 @router.post("/movimentos", response_model=MovimentoOut, status_code=201)
 def criar_movimento(d: MovimentoIn, db: Session = Depends(get_db)):
     try:
-        m = _movimentar(db, _produto(db, d.produto_id), d.tipo, d.quantidade, d.pessoa, d.data, d.observacao, tamanho=d.tamanho)
+        m = _movimentar(db, _produto(db, d.produto_id), d.tipo, d.quantidade, pessoa_canonica(db, d.pessoa), d.data,
+                         d.observacao, tamanho=d.tamanho)
     except HTTPException:
         db.rollback()
         raise
@@ -255,7 +262,9 @@ class SaidaIn(BaseModel):
 def registrar_saida(d: SaidaIn, db: Session = Depends(get_db)):
     """Uma pessoa pegou vários produtos de uma vez. Ou registra tudo, ou nada (se faltar estoque de algum)."""
     try:
-        movs = [_movimentar(db, _produto(db, it.produto_id), "SAIDA", it.quantidade, d.pessoa, d.data, d.observacao,
+        pessoa = pessoa_canonica(db, d.pessoa)
+        carregados = _carregar(db, d.itens)  # segura os produtos na sessão: o _produto de cada item não vai ao banco
+        movs = [_movimentar(db, _produto(db, it.produto_id), "SAIDA", it.quantidade, pessoa, d.data, d.observacao,
                             tamanho=it.tamanho) for it in d.itens]
         db.commit()
     except HTTPException:
@@ -287,7 +296,8 @@ def registrar_entrada(d: EntradaIn, db: Session = Depends(get_db)):
     """Chegou mercadoria: vários produtos e/ou vários tamanhos de uma vez. Produto novo é cadastrado (o mesmo nome,
     sem ligar para acento e maiúscula, vira o mesmo produto). Ou entra tudo, ou nada."""
     try:
-        por_nome = {_chave_produto(p.nome): p for p in db.scalars(select(ProdutoEstoque)).all()}
+        por_nome = {_chave_produto(p.nome): p for p in
+                    db.scalars(select(ProdutoEstoque).options(selectinload(ProdutoEstoque.tamanhos)))}
         movs = []
         for it in d.itens:
             if it.produto_id:
@@ -349,10 +359,8 @@ def limpar(d: LimparIn, db: Session = Depends(get_db)):
         produtos = db.execute(delete(ProdutoEstoque)).rowcount
     else:
         produtos = 0
-        for p in db.scalars(select(ProdutoEstoque)).all():
-            p.saldo = 0
-            for t in p.tamanhos:
-                t.saldo = 0
+        db.execute(update(ProdutoEstoque).values(saldo=0))
+        db.execute(update(TamanhoEstoque).values(saldo=0))
     db.commit()
     return {"movimentos": movimentos, "pedidos": pedidos, "produtos": produtos}
 
@@ -410,7 +418,7 @@ def _pedido(db: Session, pid: int) -> PedidoEstoque:
 
 @router.get("/pedidos", response_model=list[PedidoOut])
 def listar_pedidos(status: str | None = None, pessoa: str | None = None, db: Session = Depends(get_db)):
-    q = select(PedidoEstoque).order_by(PedidoEstoque.data_pedido.desc(), PedidoEstoque.id.desc())
+    q = select(PedidoEstoque).options(joinedload(PedidoEstoque.produto)).order_by(PedidoEstoque.data_pedido.desc(), PedidoEstoque.id.desc())
     if status:
         q = q.where(PedidoEstoque.status == status)
     if pessoa:
@@ -477,14 +485,17 @@ def _resumo_pessoas(db: Session) -> dict[str, dict]:
     pessoas: dict[str, dict] = {}
     novo = lambda n: {"pessoa": n, "ultima_retirada": None, "ultimo_produto": None, "retiradas": 0, "pendentes": 0,
                       "pedidos": 0, "ultimo_pedido": None}
-    saidas = db.scalars(select(MovimentoEstoque).where(MovimentoEstoque.tipo == "SAIDA", MovimentoEstoque.pessoa.is_not(None))
-                        .order_by(MovimentoEstoque.data.desc(), MovimentoEstoque.id.desc())).all()
+    saidas = db.execute(select(MovimentoEstoque.pessoa, MovimentoEstoque.data, MovimentoEstoque.tamanho, ProdutoEstoque.nome)
+                        .join(MovimentoEstoque.produto)
+                        .where(MovimentoEstoque.tipo == "SAIDA", MovimentoEstoque.pessoa.is_not(None))
+                        .order_by(MovimentoEstoque.data.desc(), MovimentoEstoque.id.desc()))
     for m in saidas:
         r = pessoas.setdefault(m.pessoa, novo(m.pessoa))
         r["retiradas"] += 1
         if not r["ultima_retirada"]:
-            r["ultima_retirada"], r["ultimo_produto"] = m.data, m.produto.nome + (f" ({m.tamanho})" if m.tamanho else "")
-    for p in db.scalars(select(PedidoEstoque).order_by(PedidoEstoque.data_pedido.desc())).all():
+            r["ultima_retirada"], r["ultimo_produto"] = m.data, m.nome + (f" ({m.tamanho})" if m.tamanho else "")
+    for p in db.execute(select(PedidoEstoque.pessoa, PedidoEstoque.data_pedido, PedidoEstoque.status)
+                        .order_by(PedidoEstoque.data_pedido.desc())):
         r = pessoas.setdefault(p.pessoa, novo(p.pessoa))
         r["ultimo_pedido"] = r["ultimo_pedido"] or p.data_pedido
         r["pendentes"] += p.status == "PENDENTE"

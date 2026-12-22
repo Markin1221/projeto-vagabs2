@@ -1,14 +1,18 @@
-import io
-"""Leitura do PDF "Resumo Geral" da folha (pdfplumber, por coordenadas das palavras).
+"""Leitura do PDF "Resumo Geral" da folha (por coordenadas das palavras).
 
 Adaptado do legado (legado/Appresumofolha.py), sem Excel/PyQt. Localiza as partes pelo CONTEÚDO, não pelo
 número da página, então serve para os vários layouts (Oficina em 3 páginas, Coleta, Sócios...)."""
+from __future__ import annotations
+
+import io
 import re
 import unicodedata
 from datetime import datetime
 
-import pandas as pd
-import pdfplumber
+from .desempenho import modulo
+from .pdf import imagem, paginas
+
+pd = modulo("pandas")
 
 NUM = re.compile(r"^\d{1,3}(\.\d{3})*,\d{2}$|^\d+$")
 NUM_BR = re.compile(r"^\d{1,3}(\.\d{3})*,\d{2}$")
@@ -171,61 +175,59 @@ def _rotulo_linha(textos, origem):
     return re.sub(r"=(\S)", r"= \1", txt)
 
 
-def localizar(pdf_path, nome, origem, valor=None):
+def localizar(pdf, nome, origem, valor=None):
     """Acha a linha do evento no PDF. Devolve {pagina, linha:(x0,top,x1,bottom), coluna:(x0,x1), cabecalho:(...)|None}
     ou None. `origem` = resumo | gps | fgts | darf (a região da página onde o evento é lido)."""
     alvo = norm(re.sub(r"=(\S)", r"= \1", nome))
-    with pdfplumber.open(pdf_path) as pdf:
-        for i, page in enumerate(pdf.pages):
-            words = page.extract_words()
-            y0 = y_blocos(words)
+    for i, page in enumerate(paginas(pdf)):
+        words = page.extract_words()
+        y0 = y_blocos(words)
+        if origem == "resumo":
+            area, col = (0, 0, page.width, y0 or page.height), (0, page.width)
+        else:
+            if y0 is None:
+                continue
+            y1, colunas = _geometria_blocos(page, words, y0)
+            col = colunas[origem]
+            area = (col[0], y0, col[1], y1)
+        ws = [w for w in words if w["x0"] >= area[0] - 1 and w["x1"] <= area[2] + 1 and area[1] <= w["top"] <= area[3]]
+        achados = []
+        for lin in agrupar_linhas(ws):
+            textos = [w["text"] for w in lin]
+            if norm(_rotulo_linha(textos, origem)) == alvo:
+                nums = [t for t in textos if NUM_BR.match(t)]
+                achados.append((lin, nums))
+        if achados:
+            lin, nums = next(((l, n) for l, n in achados if valor is not None and any(abs(br_para_float(x) - valor) < .006 for x in n)), achados[0])
+            cab = None
             if origem == "resumo":
-                area, col = (0, 0, page.width, y0 or page.height), (0, page.width)
-            else:
-                if y0 is None:
-                    continue
-                y1, colunas = _geometria_blocos(page, words, y0)
-                col = colunas[origem]
-                area = (col[0], y0, col[1], y1)
-            ws = [w for w in words if w["x0"] >= area[0] - 1 and w["x1"] <= area[2] + 1 and area[1] <= w["top"] <= area[3]]
-            achados = []
-            for lin in agrupar_linhas(ws):
-                textos = [w["text"] for w in lin]
-                if norm(_rotulo_linha(textos, origem)) == alvo:
-                    nums = [t for t in textos if NUM_BR.match(t)]
-                    achados.append((lin, nums))
-            if achados:
-                lin, nums = next(((l, n) for l, n in achados if valor is not None and any(abs(br_para_float(x) - valor) < .006 for x in n)), achados[0])
-                cab = None
-                if origem == "resumo":
-                    cab_l = next((l for l in agrupar_linhas(words) if l[0]["text"].upper().startswith("ADICIONAIS")), None)
-                    if cab_l:
-                        cab = (min(w["x0"] for w in cab_l), min(w["top"] for w in cab_l), max(w["x1"] for w in cab_l),
-                               max(w["bottom"] for w in cab_l))
-                return {"pagina": i, "coluna": col, "cabecalho": cab,
-                        "linha": (min(w["x0"] for w in lin), min(w["top"] for w in lin), max(w["x1"] for w in lin),
-                                  max(w["bottom"] for w in lin))}
+                cab_l = next((l for l in agrupar_linhas(words) if l[0]["text"].upper().startswith("ADICIONAIS")), None)
+                if cab_l:
+                    cab = (min(w["x0"] for w in cab_l), min(w["top"] for w in cab_l), max(w["x1"] for w in cab_l),
+                           max(w["bottom"] for w in cab_l))
+            return {"pagina": i, "tamanho": (page.width, page.height), "coluna": col, "cabecalho": cab,
+                    "linha": (min(w["x0"] for w in lin), min(w["top"] for w in lin), max(w["x1"] for w in lin),
+                              max(w["bottom"] for w in lin))}
     return None
 
 
-def recorte_png(pdf_path, nome, origem, valor=None, resolucao=130):
+def recorte_png(pdf, nome, origem, valor=None, resolucao=130):
     """PNG com a linha do evento destacada (e, no resumo, a linha de títulos das colunas); None se não achar."""
     from PIL import Image, ImageDraw
-    achou = localizar(pdf_path, nome, origem, valor)
+    achou = localizar(pdf, nome, origem, valor)
     if not achou:
         return None
     k = resolucao / 72
-    with pdfplumber.open(pdf_path) as pdf:
-        page = pdf.pages[achou["pagina"]]
-        img = page.to_image(resolution=resolucao).original.convert("RGBA")
+    img = imagem(pdf, achou["pagina"], resolucao).convert("RGBA")
+    largura, altura = achou["tamanho"]
     x0, t, x1, b = achou["linha"]
     cx0, cx1 = achou["coluna"]
     sobre = Image.new("RGBA", img.size, (0, 0, 0, 0))
     ImageDraw.Draw(sobre).rectangle([(x0 - 4) * k, (t - 3) * k, (x1 + 4) * k, (b + 3) * k], fill=(255, 196, 0, 70),
                                     outline=(230, 150, 0, 255), width=2)
     img = Image.alpha_composite(img, sobre).convert("RGB")
-    esq, dir_ = max(0, cx0 - 8) * k, min(page.width, cx1 + 8) * k
-    faixa = img.crop((int(esq), int(max(0, t - 40) * k), int(dir_), int(min(page.height, b + 40) * k)))
+    esq, dir_ = max(0, cx0 - 8) * k, min(largura, cx1 + 8) * k
+    faixa = img.crop((int(esq), int(max(0, t - 40) * k), int(dir_), int(min(altura, b + 40) * k)))
     if achou["cabecalho"] and achou["cabecalho"][1] < t - 40:
         h = achou["cabecalho"]
         topo = img.crop((int(esq), int((h[1] - 6) * k), int(dir_), int((h[3] + 6) * k)))
@@ -286,10 +288,8 @@ def norm(s) -> str:
     return re.sub(r"\s+", " ", "".join(c for c in s if unicodedata.category(c) != "Mn")).strip()
 
 
-def ler_cabecalho(pdf_path):
-    """(data_inicio, data_fim, nome_do_departamento) lidos do cabeçalho do relatório."""
-    with pdfplumber.open(pdf_path) as pdf:
-        texto = pdf.pages[0].extract_text() or ""
+def ler_cabecalho(texto):
+    """(data_inicio, data_fim, nome_do_departamento) do texto da primeira página do relatório."""
     m = re.search(r"Per.odo\s*:\s*(\d{2}/\d{2}/\d{4})\s+a\s+(\d{2}/\d{2}/\d{4})", texto)
     d = re.search(r"Departamento\s*:\s*(?:\d+\s+)?(.+)", texto)
     if not m or not d:
@@ -298,18 +298,32 @@ def ler_cabecalho(pdf_path):
     return ini, fim, d.group(1).strip()
 
 
-def ler_pdf(pdf_path):
-    """Devolve (cabecalho, df_resumo, blocos, avisos). Levanta ValueError se não for o Resumo Geral."""
-    ini, fim, depto = ler_cabecalho(pdf_path)
-    df1 = blocos = None
-    with pdfplumber.open(pdf_path) as pdf:
-        for page in pdf.pages:
-            if df1 is None:
-                df1 = ler_tabela(page)
-            if blocos is None:
-                blocos = ler_blocos(page)
+def ler_pdf(pdf):
+    """Devolve (cabecalho, df_resumo, blocos, avisos). Levanta ValueError se não for o Resumo Geral.
+    `pdf`: bytes ou caminho. Se a leitura rápida falhar ou as somas não fecharem, confirma com a leitura exata."""
+    try:
+        lido = _ler_pdf(pdf)
+        if not lido[3]:
+            return lido
+    except (ValueError, IndexError, KeyError):
+        pass
+    return _ler_pdf(pdf, exato=True)
+
+
+def _ler_pdf(pdf, exato=False):
+    cabecalho = df1 = blocos = None
+    for page in paginas(pdf, exato):
+        if cabecalho is None:
+            cabecalho = ler_cabecalho(page.extract_text() or "")
+        if df1 is None:
+            df1 = ler_tabela(page)
+        if blocos is None:
+            blocos = ler_blocos(page)
+        if df1 is not None and blocos is not None:
+            break
     if df1 is None or blocos is None:
         raise ValueError("Não encontrei a tabela de adicionais/descontos ou os blocos GPS/FGTS/DARF PIS")
+    ini, fim, depto = cabecalho
     avisos = validar(df1)
     # nomes iguais aos do cadastro: tira o "Parc. 6/48" do empréstimo
     df1["Nome"] = df1["Nome"].str.replace(r"\s+Parc\.\s*\d+/\d+\s*$", "", regex=True)

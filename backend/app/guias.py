@@ -6,12 +6,10 @@ Para suportar uma guia nova basta acrescentar um item em TIPOS:
   uma lista de códigos de receita [(código, subcódigo ou None)] cujos totais são somados;
 - `comparacoes`: cada uma diz qual campo da guia confere com a soma de quais valores das folhas
   (nome como aparece no PDF da folha + bloco onde ele está: resumo, gps, fgts ou darf)."""
-import io
 import re
 
-import pdfplumber
-
 from .leitor_pdf import norm
+from .pdf import paginas
 
 NUM = r"(-?\d{1,3}(?:\.\d{3})*,\d{2})"
 
@@ -89,8 +87,7 @@ def br(txt: str) -> float:
 def ler_guia(conteudo: bytes) -> dict | None:
     """Se o PDF for uma guia conhecida, devolve {tipo, nome, competencia, valores}; senão None."""
     try:
-        with pdfplumber.open(io.BytesIO(conteudo)) as pdf:
-            texto = "\n".join((p.extract_text() or "") for p in pdf.pages[:3])
+        texto = "\n".join((p.extract_text() or "") for p in paginas(conteudo, maximo=3))
     except Exception:
         return None
     for t in TIPOS:

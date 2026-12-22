@@ -1,11 +1,12 @@
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from .. import orcamento
+from ..desempenho import vez_na_fila
 
 router = APIRouter(prefix="/orcamento", tags=["orcamento"])
 
 
-@router.post("/ler")
+@router.post("/ler", dependencies=[Depends(vez_na_fila)])
 def ler(arquivo: UploadFile = File(...)):
     """Lê o Relatório Orçado x Realizado (.xlsx) e devolve os eventos para os gráficos."""
     try:

@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .leitor_pdf import MESES, norm
-from .models import CentroCusto, Evento, EventoApelido
+from .models import CentroCusto, Evento
 
 # Colunas EXATAS do CSV de lançamentos (mesma ordem da aba "lancamentos CSV")
 COLUNAS = ["titulo", "descricao", "tipo_lancamento", "codigo_centro_de_custo", "numero_conta",
@@ -106,21 +106,28 @@ def valor_do_evento(ev: Evento, fontes: dict):
     return soma if achou else None
 
 
-def sugerir_centro(db: Session, departamento_pdf: str):
+def departamentos(db: Session) -> list[CentroCusto]:
+    return db.scalars(select(CentroCusto).where(CentroCusto.tipo == "departamento")).all()
+
+
+def eventos_do_grupo(db: Session, grupo: str) -> list[Evento]:
+    """Todos os eventos do perfil, na ordem do CSV. As funções abaixo recebem esta lista: num lote, o banco é lido uma vez."""
+    return db.scalars(select(Evento).where(Evento.grupo == grupo).order_by(Evento.ordem, Evento.id)).unique().all()
+
+
+def sugerir_centro(centros: list[CentroCusto], departamento_pdf: str):
     """Centro de custo (tipo departamento) cujo nome bate com o do cabeçalho do PDF; None se não achar."""
     alvo = norm(departamento_pdf)
-    centros = db.scalars(select(CentroCusto).where(CentroCusto.tipo == "departamento")).all()
     return next((c for c in centros if norm(c.nome) == alvo), None) \
         or next((c for c in centros if alvo in norm(c.nome) or norm(c.nome) in alvo), None) \
         or next((c for c in centros if len(os.path.commonprefix([alvo, norm(c.nome)])) >= 6), None)  # Administrativo~Administração
 
 
-def sugerir_centro_por_arquivo(db: Session, nome_arquivo: str | None):
+def sugerir_centro_por_arquivo(centros: list[CentroCusto], nome_arquivo: str | None):
     """Centro de custo (departamento) citado no NOME do arquivo (ex.: 'Relatório COOPERNORTE Coleta 08-2026.pdf')."""
     if not nome_arquivo:
         return None
     palavras = [p for p in re.split(r"[^a-z0-9]+", norm(os.path.splitext(nome_arquivo)[0])) if len(p) >= 4]
-    centros = db.scalars(select(CentroCusto).where(CentroCusto.tipo == "departamento")).all()
     for c in centros:
         alvo = norm(c.nome)
         if any(p == alvo or len(os.path.commonprefix([p, alvo])) >= 6 for p in palavras):
@@ -128,10 +135,9 @@ def sugerir_centro_por_arquivo(db: Session, nome_arquivo: str | None):
     return None
 
 
-def eventos_novos(db: Session, df_resumo, grupo: str = "folha") -> list[dict]:
+def eventos_novos(eventos: list[Evento], df_resumo, grupo: str = "folha") -> list[dict]:
     """Eventos do PDF (com código) que não existem no banco e têm valor diferente de zero."""
-    conhecidos = {norm(n) for n in db.scalars(select(Evento.nome_pdf).where(Evento.grupo == grupo)) if n}
-    conhecidos |= {norm(n) for n in db.scalars(select(EventoApelido.nome).join(Evento).where(Evento.grupo == grupo))}
+    conhecidos = {norm(n) for e in eventos for n in (e.nome_pdf, *(a.nome for a in e.apelidos)) if n}
     cols = [c for c in df_resumo.columns if c not in ("Tipo", "Código", "Nome", "Parte")]
     linhas = df_resumo[df_resumo["Código"] != ""]
     if grupo == "conselho" and "Parte" in linhas.columns:
@@ -154,7 +160,7 @@ def codigo_item(codigo: int) -> str:
     return f"*{codigo:03d}" if codigo < 100 else str(codigo)
 
 
-def montar_lancamentos(db: Session, cabecalho: dict, fontes: dict, centro: CentroCusto,
+def montar_lancamentos(eventos: list[Evento], cabecalho: dict, fontes: dict, centro: CentroCusto,
                        ocultar_zerados: bool = False, grupo: str = "folha") -> list[dict]:
     """Uma linha por evento que gera lançamento, na ordem do CSV. Como na aba 'lancamentos CSV' do Excel, evento
     ausente do PDF entra com 0,00; com ocultar_zerados=True ele (e qualquer valor 0) fica de fora."""
@@ -163,10 +169,10 @@ def montar_lancamentos(db: Session, cabecalho: dict, fontes: dict, centro: Centr
     perfil = PERFIS[grupo]
     titulo = perfil["titulo"].format(centro=centro.nome)
     obs = f"Folha {MESES[fim.month - 1]} {fim.year % 100:02d} {perfil['obs'].format(centro=centro.nome)}"
-    eventos = db.scalars(select(Evento).where(Evento.ativo, Evento.gera_lancamento, Evento.grupo == grupo)
-                         .order_by(Evento.ordem, Evento.id)).unique()
     linhas = []
     for ev in eventos:
+        if not (ev.ativo and ev.gera_lancamento):
+            continue
         valor = valor_do_evento(ev, fontes) or 0.0
         if ocultar_zerados and abs(valor) < 0.005:
             continue
@@ -214,7 +220,7 @@ def componentes(ev: Evento, fontes: dict) -> list[dict]:
     return saida
 
 
-def conferencias(db: Session, fontes: dict, grupo: str = "folha") -> list[dict]:
+def conferencias(eventos: list[Evento], fontes: dict, grupo: str = "folha") -> list[dict]:
     """Os somatórios de conferência da aba Contabil (colunas H/I 'ok'): soma dos eventos cadastrados x totais do PDF.
     Diferença quase sempre significa evento do PDF ainda não cadastrado. Cada conferência traz a `composicao`
     (as parcelas da soma) para o usuário checar de onde veio o total."""
@@ -227,12 +233,10 @@ def conferencias(db: Session, fontes: dict, grupo: str = "folha") -> list[dict]:
                 "pdf_nome": nome if v is not None else None, "pdf_origem": origem}
 
     def eventos_da(secao, excluir=()):
-        ev = db.scalars(select(Evento).where(Evento.secao == secao, Evento.grupo == grupo)
-                        .order_by(Evento.ordem, Evento.id)).unique()
         skip = {norm(x) for x in excluir}
         saida = []
-        for e in ev:
-            if not e.nome_pdf or norm(e.nome_pdf) in skip:
+        for e in eventos:
+            if e.secao != secao or not e.nome_pdf or norm(e.nome_pdf) in skip:
                 continue
             v = valor_do_evento(e, fontes)
             if v is None:

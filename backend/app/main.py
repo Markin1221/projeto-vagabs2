@@ -6,8 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import models  # noqa: F401  (registra as tabelas)
 from . import acesso, config
 from .config import CORS_ORIGENS
-from .db import Base, engine, criar_colunas_novas
+from .db import Base, SessionLocal, criar_colunas_novas, engine
 from .routers import caixinha, centros_custo, conferencia_folha, estoque, orcamento, pagamentos, classificador, comparador, eventos, folha, quinzena, raiox, resumos
+from .seed.carregar import carregar
 
 @asynccontextmanager
 async def ciclo_de_vida(_):
@@ -15,14 +16,17 @@ async def ciclo_de_vida(_):
     try:
         Base.metadata.create_all(engine)
         criar_colunas_novas(engine)
+        if config.SEED_AO_SUBIR:
+            with SessionLocal() as db:
+                carregar(db)
     except Exception as e:  # banco fora do ar: a API sobe mesmo assim e os erros aparecem nas rotas
-        print("Aviso: não consegui criar as tabelas:", e)
+        print("Aviso: não consegui preparar o banco:", e)
     yield
 
 
 app = FastAPI(title="VAGABS API", version="0.1.0", lifespan=ciclo_de_vida)
 app.middleware("http")(acesso.exigir_token)  # antes do CORS: o CORS precisa ficar por fora para responder 401 com os cabeçalhos
-app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGENS, allow_methods=["*"], allow_headers=["*"],
+app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGENS, allow_methods=["*"], allow_headers=["*"], max_age=7200,  # o navegador não repete o OPTIONS a cada chamada
                    expose_headers=["Content-Disposition"])  # o navegador só deixa ler o nome do arquivo baixado com isso
 app.include_router(acesso.router)
 app.include_router(centros_custo.router)
@@ -41,5 +45,5 @@ app.include_router(conferencia_folha.router)
 
 
 @app.get("/saude")
-def saude():
+async def saude():
     return {"status": "ok", "protegido": bool(config.SENHA_ACESSO)}

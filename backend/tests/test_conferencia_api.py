@@ -263,3 +263,13 @@ def test_reimportar_folha_nao_marca_de_novo_quem_tem_recibo(client):
 def test_conferir_devolve_paginas(client, tmp_path):
     j = client.post("/conferencia-folha/conferir", files=[("arquivos", ("r.pdf", pdf(tmp_path, [FULANO, BELTRANA]), "application/pdf"))]).json()
     assert j["paginas"] == [["000001", "000002"]]
+
+
+def test_criar_todos_de_uma_vez_e_sem_duplicar(client):
+    cadastrar(client, nome="Já Cadastrado", codigo_folha="000001")
+    itens = [{"codigo_folha": "000001", "nome_pdf": "JA CADASTRADO"},
+             {"codigo_folha": "000002", "nome_pdf": "NOVA INVENTADA", "cargo": "Jovem Aprendiz", "salario": 800}]
+    assert client.post("/conferencia-folha/criar-todos", json=itens).json() == {"criados": 1}
+    assert client.post("/conferencia-folha/criar-todos", json=itens).json() == {"criados": 0}
+    lista = {f["codigo_folha"]: f for f in client.get("/conferencia-folha/funcionarios").json()}
+    assert len(lista) == 2 and lista["000002"]["aprendiz"] is True and lista["000002"]["salario"] == 800

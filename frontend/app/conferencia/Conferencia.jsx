@@ -68,6 +68,10 @@ export default function Conferencia() {
   const [copiado, setCopiado] = useState(false);
   const [cadastro, setCadastro] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
+  const [gerando, setGerando] = useState(false);
+  const [erroPlanilha, setErroPlanilha] = useState(""); // aparece ao lado do botão, não no topo da página
+  const [criando, setCriando] = useState(false);
+  const [erroCriar, setErroCriar] = useState("");
 
   const carregarFuncs = () => api("/conferencia-folha/funcionarios").then(setFuncs).catch(() => {});
   useEffect(() => { carregarFuncs(); }, []);
@@ -158,12 +162,15 @@ export default function Conferencia() {
   const vincular = (f, funcionario_id) => acao(() => api("/conferencia-folha/vincular", { method: "POST", body: JSON.stringify({
     codigo_folha: f.codigo, nome_pdf: f.recibo.nome, funcionario_id, salario: f.recibo.salario_base, cargo: f.recibo.cargo }) }));
   const semCadastro = lista.filter((f) => !f.funcionario_id);
-  function criarTodos() {
+  async function criarTodos() {
     if (!window.confirm(`Criar o cadastro de ${semCadastro.length} funcionário(s) a partir dos recibos? Se algum já está cadastrado com outro nome, vincule esse antes.`)) return;
-    acao(async () => {
-      for (const f of semCadastro) await api("/conferencia-folha/vincular", { method: "POST", body: JSON.stringify({
-        codigo_folha: f.codigo, nome_pdf: f.recibo.nome, funcionario_id: null, salario: f.recibo.salario_base, cargo: f.recibo.cargo }) });
-    });
+    setCriando(true); setErroCriar("");
+    try {
+      await api("/conferencia-folha/criar-todos", { method: "POST", body: JSON.stringify(semCadastro.map((f) => ({
+        codigo_folha: f.codigo, nome_pdf: f.recibo.nome, salario: f.recibo.salario_base, cargo: f.recibo.cargo }))) });
+      await conferir();
+    } catch (x) { setErroCriar(mensagemDeErro(x)); }
+    setCriando(false);
   }
   const marcar = (f, c, tipo) => setMarcas((m) => {
     const k = chaveMarca(f.codigo, c); const n = { ...m };
@@ -177,18 +184,22 @@ export default function Conferencia() {
   }
 
   async function gerarPlanilha(forcar = false) {
-    setErro(""); setConfirmar(false);
+    setErroPlanilha(""); setConfirmar(false);
     const extrasOk = extras.filter((e) => e.nome.trim() || String(e.valor).trim()).map((e) => ({ ...e, valor: numeroBR(e.valor) }));
     const foraOk = Object.fromEntries(Object.entries(fora).map(([k, v]) => [k, numeroBR(v)]).filter(([, v]) => v !== null));
     const ruim = extrasOk.find((e) => !e.nome.trim() || !Number.isFinite(e.valor)) || Object.values(foraOk).some((v) => !Number.isFinite(v));
-    if (ruim) { setErro("Confira os valores digitados na planilha de pagamento (ex.: 1.234,56) e o nome das linhas avulsas."); return; }
-    const r = await autFetch(API + "/conferencia-folha/planilha", { method: "POST", body: corpo(arquivos, {
-      extras: JSON.stringify(extrasOk), fora: JSON.stringify(foraOk), forcar: String(forcar) }) });
-    if (r.status === 409 && !forcar) { setConfirmar(true); return; }
-    if (!r.ok) { const c = await r.json().catch(() => ({})); setErro(typeof c.detail === "string" ? c.detail : "Erro ao gerar a planilha"); return; }
-    const cd = r.headers.get("Content-Disposition") || "";
-    const nome = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(cd)?.[1] || "folha.xlsx");
-    const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = nome; a.click();
+    if (ruim) { setErroPlanilha("Confira os valores digitados na planilha de pagamento (ex.: 1.234,56) e o nome das linhas avulsas."); return; }
+    setGerando(true);
+    try {
+      const r = await autFetch(API + "/conferencia-folha/planilha", { method: "POST", body: corpo(arquivos, {
+        extras: JSON.stringify(extrasOk), fora: JSON.stringify(foraOk), forcar: String(forcar) }) });
+      if (r.status === 409 && !forcar) { setConfirmar(true); return; }
+      if (!r.ok) { const c = await r.json().catch(() => ({})); setErroPlanilha(typeof c.detail === "string" ? c.detail : "Erro ao gerar a planilha"); return; }
+      const cd = r.headers.get("Content-Disposition") || "";
+      const nome = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(cd)?.[1] || "folha.xlsx");
+      const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = nome; a.click();
+    } catch (x) { setErroPlanilha(mensagemDeErro(x)); }
+    finally { setGerando(false); }
   }
 
   function andar(passo) {
@@ -245,7 +256,10 @@ export default function Conferencia() {
 
           {semCadastro.length > 0 && (
             <div className="cf-aviso"><Alerta /><span>{semCadastro.length} funcionário(s) do PDF ainda sem cadastro.</span>
-              <button type="button" className="btn primario" disabled={lendo} onClick={criarTodos}><Mais />Criar todos</button></div>)}
+              <button type="button" className="btn primario" disabled={lendo || criando} onClick={criarTodos}>
+                {criando ? <><span className="giro" />Criando…</> : <><Mais />Criar todos</>}</button></div>)}
+
+          {erroCriar && <div className="faixa-erro" role="alert">{erroCriar}</div>}
 
           {salariosDoPdf.length > 1 && (
             <div className="cf-aviso"><Alerta /><span>{salariosDoPdf.length} salários do cadastro não batem com o PDF (ou estão vazios).</span>
@@ -287,7 +301,9 @@ export default function Conferencia() {
           <section className="painel">
             <div className="cf-cab"><div><h2>Planilha de pagamento</h2>
               <p>Líquido de cada recibo, separado por forma de pagamento.</p></div>
-              <button type="button" className="btn primario" onClick={() => (temErro ? setConfirmar(true) : gerarPlanilha(true))}><Baixar />Gerar planilha</button></div>
+              <button type="button" className="btn primario" disabled={gerando || lendo} onClick={() => (temErro ? setConfirmar(true) : gerarPlanilha(true))}>
+                {gerando ? <><span className="giro" />Gerando…</> : <><Baixar />Gerar planilha</>}</button></div>
+            {erroPlanilha && <div className="faixa-erro" role="alert">{erroPlanilha}</div>}
             {res.tipo === "mensal" && semRecibo.length > 0 && (
               <>
                 <h3 className="cf-h3">Quem recebe sem recibo</h3>

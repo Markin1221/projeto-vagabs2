@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from .. import classificador
 from ..db import get_db
+from ..desempenho import vez_na_fila
 from ..models import RegraClassificacao
 
 router = APIRouter(tags=["classificador"])
@@ -83,13 +84,13 @@ def _classificar(arquivo: UploadFile, db: Session):
             for l in classificador.classificar(db, df)]
 
 
-@router.post("/classificador/processar")
+@router.post("/classificador/processar", dependencies=[Depends(vez_na_fila)])
 def processar(arquivo: UploadFile = File(...), db: Session = Depends(get_db)):
     linhas = _classificar(arquivo, db)
     return {"resumo": classificador.resumo(linhas), "linhas": linhas}
 
 
-@router.post("/classificador/xlsx")
+@router.post("/classificador/xlsx", dependencies=[Depends(vez_na_fila)])
 def baixar(arquivo: UploadFile = File(...), db: Session = Depends(get_db)):
     linhas = _classificar(arquivo, db)
     return Response(classificador.para_xlsx(linhas),

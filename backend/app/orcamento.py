@@ -8,7 +8,6 @@ import io
 import re
 import unicodedata
 
-from openpyxl import load_workbook
 
 # Grupos pela faixa do código do evento (só para agrupar nos gráficos).
 GRUPOS = [
@@ -73,6 +72,7 @@ def _achar_cabecalho(ws):
 
 
 def ler(conteudo: bytes) -> dict:
+    from openpyxl import load_workbook
     ws = load_workbook(io.BytesIO(conteudo), data_only=True).active
     r0, col = _achar_cabecalho(ws)
     titulo = next((str(c.value).strip() for row in ws.iter_rows(max_row=r0 - 1) for c in row

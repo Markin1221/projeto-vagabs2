@@ -1,10 +1,13 @@
 """Compara o extrato do banco com a planilha do DDATA Sol e aponta o que falta lançar (porte do script antigo)."""
+from __future__ import annotations
+
 import io
 import re
 from collections import defaultdict
 
-import pandas as pd
+from .desempenho import modulo
 
+pd = modulo("pandas")
 JANELA_DIAS = 15  # "valor em outra data" só vale se a diferença for de até 15 dias
 COLS_EXTRATO = ["Data", "Tipo", "Valor", "Histórico", "Documento", "Detalhe", "_chave"]
 
@@ -50,10 +53,12 @@ def _layout_colunas(df, linha_cab, cab):
     c_inf = c_cred if c_cred < len(cab) and cab[c_cred] in ("Inf.", "Inf", "D/C", "C/D") else None  # layout com C/D
     c_doc = cab.index("Numero Documento") if "Numero Documento" in cab else None
     c_det = next((i for i, v in enumerate(cab) if v.startswith("Detalhamento")), None)
-    dados = []
-    for i in range(linha_cab + 1, len(df)):
-        linha = df.iloc[i]
-        data = pd.to_datetime(linha[c_data], dayfirst=True, errors="coerce")
+    dados, datas = [], {}  # o extrato repete as mesmas poucas datas: cada uma é interpretada uma vez só
+    for linha in df.iloc[linha_cab + 1:].astype(object).values.tolist():
+        crua = linha[c_data]
+        if crua not in datas:
+            datas[crua] = pd.to_datetime(crua, dayfirst=True, errors="coerce")
+        data = datas[crua]
         historico = str(linha[c_hist]).strip()
         if pd.isna(data) or "SALDO" in historico.upper().replace(" ", ""):
             continue

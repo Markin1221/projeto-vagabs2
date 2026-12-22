@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from .. import caixinha
 from ..db import get_db
+from ..desempenho import vez_na_fila
 from ..models import CentroCusto, ItemDespesa, RegraCaixinha
 
 router = APIRouter(prefix="/caixinha", tags=["caixinha"])
@@ -45,7 +46,7 @@ def _gerar(arquivo: UploadFile, data_lancamento: date | None, data_da_linha: boo
     return meses
 
 
-@router.post("/processar")
+@router.post("/processar", dependencies=[Depends(vez_na_fila)])
 def processar(arquivo: UploadFile = File(...), data_lancamento: date | None = Form(None),
               data_da_linha: bool = Form(False), manuais: str | None = Form(None), db: Session = Depends(get_db)):
     """`manuais` (JSON): classificações feitas na tela só para esta planilha, sem criar regra."""
@@ -54,7 +55,7 @@ def processar(arquivo: UploadFile = File(...), data_lancamento: date | None = Fo
     return {"meses": meses, "pendentes": pend}
 
 
-@router.post("/csv")
+@router.post("/csv", dependencies=[Depends(vez_na_fila)])
 def baixar(arquivo: UploadFile = File(...), data_lancamento: date | None = Form(None),
            data_da_linha: bool = Form(False), manuais: str | None = Form(None), db: Session = Depends(get_db)):
     """Um mês: o CSV. Vários meses: um .zip com um CSV por mês."""

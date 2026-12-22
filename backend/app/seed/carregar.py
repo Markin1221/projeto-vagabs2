@@ -12,7 +12,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..db import Base, engine
+from ..db import Base, criar_colunas_novas, engine
 from ..models import PagamentoAgendado, ParametroFolha
 from ..models import CentroCusto, Evento, EventoApelido, ItemDespesa, RegraClassificacao, LinhaQuinzena, RegraQuinzena, Configuracao, RaioxMes
 
@@ -103,11 +103,13 @@ def carregar(db: Session) -> dict:
     for d in _ler("quinzena_regras"):
         if d["padrao"].upper() not in regras_q:
             db.add(RegraQuinzena(**d)); novos["quinzena_regras"] += 1
+    # sem repetir uma ida ao banco por chave
+    ja_config, ja_param = set(db.scalars(select(Configuracao.chave))), set(db.scalars(select(ParametroFolha.chave)))
     for chave, valor in CONFIG_PADRAO.items():
-        if db.get(Configuracao, chave) is None:
+        if chave not in ja_config:
             db.add(Configuracao(chave=chave, valor=valor))
     for chave, valor in PARAMETROS_FOLHA_PADRAO.items():
-        if db.get(ParametroFolha, chave) is None:
+        if chave not in ja_param:
             db.add(ParametroFolha(chave=chave, valor=json.dumps(valor)))
     novos["raiox_base"] = carregar_raiox_base(db, commit=False)
     novos["pagamentos"] = carregar_pagamentos_base(db)
@@ -173,5 +175,6 @@ if __name__ == "__main__":
         resetar()
     else:
         Base.metadata.create_all(engine)
+        criar_colunas_novas(engine)
     with Session(engine) as sessao:
         print("Inseridos:", carregar(sessao))

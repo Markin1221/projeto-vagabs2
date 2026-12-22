@@ -8,7 +8,6 @@ import re
 import unicodedata
 from datetime import date, datetime
 
-from openpyxl import load_workbook
 
 from .folha import COLUNAS, codigo_item
 
@@ -100,6 +99,7 @@ def _data(v):
 def ler_blocos(conteudo: bytes) -> list[dict]:
     """Acha cada mês pelo cabeçalho 'Data' (colunas Data, Saldo, Crédito, Débito, Descrição; os meses ficam lado a
     lado) e devolve, da esquerda para a direita: {numero, cheque, inicio, fim, rotulo, nome, linhas}."""
+    from openpyxl import load_workbook
     ws = load_workbook(io.BytesIO(conteudo), data_only=True).active
     cabs = sorted({(c.column, c.row) for row in ws.iter_rows(max_row=30) for c in row
                    if isinstance(c.value, str) and norm(c.value) == "data"

@@ -11,7 +11,8 @@
     uvicorn app.main:app --reload            # docs em http://localhost:8000/docs
     pytest                                   # usa SQLite em memória
 
-Ao subir, a API também cria sozinha as tabelas que faltarem. No Docker/Render, o `CMD` roda o seed antes do uvicorn.
+Ao subir, a API também cria sozinha as tabelas que faltarem. No Docker/Render (`SEED_AO_SUBIR=1`), ela
+também carrega o seed ao subir, no mesmo processo.
 
 **Rotas `def` (síncronas):** leitura de PDF/Excel é pesada. Declarar a rota com `def`, e não com `async def`, faz o
 FastAPI rodar o trabalho numa thread à parte. Assim o `/saude` continua respondendo e o Render não reinicia o

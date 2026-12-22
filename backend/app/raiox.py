@@ -6,8 +6,6 @@ import re
 import unicodedata
 from datetime import date, datetime
 
-import openpyxl
-
 LINHAS = ["Interbairros", "Tiúma/Ponte (intermunicipal)", "Alimentadoras"]
 MESES = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"]
 # categorias de despesa fixa comparáveis com a época boa (nov/25 a fev/26); regex sobre o item normalizado
@@ -66,6 +64,7 @@ def _cut(s, n=110) -> str:
 # ---------------------------------------------------------------- leitura
 def ler_planilha(conteudo: bytes) -> list[dict]:
     """Primeira aba do .xlsx; acha a linha de cabeçalho com Data e Valor e lê as colunas pelo nome."""
+    import openpyxl
     wb = openpyxl.load_workbook(io.BytesIO(conteudo), data_only=True, read_only=True)
     linhas = list(wb.worksheets[0].iter_rows(values_only=True))
     cab, col = None, {}

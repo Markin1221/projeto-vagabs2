@@ -15,7 +15,6 @@ import hmac
 import json
 import time
 
-import httpx
 from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
@@ -25,8 +24,8 @@ from sqlalchemy.orm import Session
 from .. import config
 from .. import raiox as rx
 from ..db import get_db
+from ..desempenho import vez_na_fila
 from ..models import RaioxMes, RaioxParecer
-from ..raiox_excel import gerar_xlsx
 from ..seed.carregar import carregar_raiox_base
 
 router = APIRouter(prefix="/raiox", tags=["raiox"])
@@ -64,9 +63,9 @@ def _historico(db: Session) -> list[dict]:
     return [_doc(m) for m in db.scalars(select(RaioxMes).order_by(RaioxMes.id))]
 
 
-async def _processar(arquivo: UploadFile, db: Session) -> dict:
+def _processar(arquivo: UploadFile, db: Session) -> dict:
     try:
-        return rx.processar(await arquivo.read(), arquivo.filename or "", _historico(db))
+        return rx.processar(arquivo.file.read(), arquivo.filename or "", _historico(db))
     except ValueError as e:
         raise HTTPException(422, str(e))
     except Exception as e:
@@ -78,16 +77,16 @@ def meses(db: Session = Depends(get_db)):
     return _historico(db)
 
 
-@router.post("/analisar", dependencies=[Depends(exigir_raiox)])
-async def analisar(arquivo: UploadFile = File(...), db: Session = Depends(get_db)):
-    doc = await _processar(arquivo, db)
+@router.post("/analisar", dependencies=[Depends(exigir_raiox), Depends(vez_na_fila)])
+def analisar(arquivo: UploadFile = File(...), db: Session = Depends(get_db)):
+    doc = _processar(arquivo, db)
     doc["jaExiste"] = db.get(RaioxMes, doc["id"]) is not None
     return doc
 
 
-@router.post("/salvar", dependencies=[Depends(exigir_raiox)])
-async def salvar(arquivo: UploadFile = File(...), db: Session = Depends(get_db)):
-    doc = await _processar(arquivo, db)
+@router.post("/salvar", dependencies=[Depends(exigir_raiox), Depends(vez_na_fila)])
+def salvar(arquivo: UploadFile = File(...), db: Session = Depends(get_db)):
+    doc = _processar(arquivo, db)
     m = db.get(RaioxMes, doc["id"])
     if m is None:
         m = RaioxMes(id=doc["id"])
@@ -110,6 +109,7 @@ def apagar(mes_id: str, db: Session = Depends(get_db)):
 
 def pedir_parecer(prompt: str) -> str:
     """Chama a API da Anthropic. Separado para os testes poderem trocar por um falso."""
+    import httpx
     if not config.ANTHROPIC_API_KEY:
         raise HTTPException(503, "Parecer com IA desligado: defina ANTHROPIC_API_KEY no backend/.env (ou no Render).")
     try:
@@ -159,9 +159,10 @@ def parecer_completa(db: Session = Depends(get_db)):
     return {"parecer": texto, "parecerEm": p.em, "parecerMeses": p.meses}
 
 
-@router.get("/relatorio.xlsx", dependencies=[Depends(exigir_raiox)])
+@router.get("/relatorio.xlsx", dependencies=[Depends(exigir_raiox), Depends(vez_na_fila)])
 def relatorio_xlsx(db: Session = Depends(get_db)):
     """Relatório em Excel: resumo geral do período, uma aba por mês enviado e a época boa de referência."""
+    from ..raiox_excel import gerar_xlsx
     hist = _historico(db)
     c = rx.analise_completa(hist)
     p = db.get(RaioxParecer, "completa")

@@ -80,10 +80,13 @@ COLUNAS = {"cap": "cap", "titulo": "titulo", "descricao": "descricao", "data de 
 def ler_relatorio(conteudo: bytes, arquivo: str = "") -> dict:
     """Lê o 'Relatorio geral' do sistema. Devolve o mês (o mais frequente nas datas de pagamento) e as linhas."""
     try:
-        ws = load_workbook(io.BytesIO(conteudo), data_only=True).worksheets[0]
+        wb = load_workbook(io.BytesIO(conteudo), data_only=True, read_only=True)  # linha a linha: não monta a planilha na memória
+        ws = wb.worksheets[0]
+        ws.reset_dimensions()  # alguns sistemas gravam a dimensão errada
+        linhas_ws = list(ws.iter_rows(values_only=True))
+        wb.close()
     except Exception as e:
         raise ValueError(f"{arquivo or 'arquivo'}: não é uma planilha .xlsx válida ({e})")
-    linhas_ws = list(ws.iter_rows(values_only=True))
     cab, idx = None, {}
     for i, r in enumerate(linhas_ws[:15]):
         nomes = [_sem_acento(c) if c is not None else "" for c in r]

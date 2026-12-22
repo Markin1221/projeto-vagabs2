@@ -25,6 +25,8 @@ for _prefixo in ("postgres://", "postgresql://"):
         DATABASE_URL = "postgresql+psycopg://" + DATABASE_URL[len(_prefixo):]
 CORS_ORIGENS = [o.strip().rstrip("/") for o in os.getenv("CORS_ORIGENS", "http://localhost:3000").split(",") if o.strip()]  # frontend Next.js
 
+SEED_AO_SUBIR = os.getenv("SEED_AO_SUBIR") == "1"  # ligado no Docker: dados base entram no mesmo processo da API
+
 # Senha de acesso ao sistema. Vazia = sem senha (uso local). No Render, defina SENHA_ACESSO.
 SENHA_ACESSO = os.getenv("SENHA_ACESSO", "").strip()  # copiar/colar costuma trazer espaço ou quebra de linha no fim
 

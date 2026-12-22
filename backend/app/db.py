@@ -8,7 +8,8 @@ class Base(DeclarativeBase):
     pass
 
 
-engine = create_engine(DATABASE_URL)
+# pre_ping: o Neon derruba conexões paradas; sem isso a primeira consulta depois da pausa dá erro
+engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 

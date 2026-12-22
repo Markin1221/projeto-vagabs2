@@ -15,11 +15,12 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import resumos as rs
 from ..db import get_db
+from ..desempenho import modulo, vez_na_fila
 from ..models import ResumoCustos
 from .raiox import exigir_raiox
 
+rs = modulo("app.resumos")  # usa o openpyxl inteiro: só carrega quando alguém abre a área
 router = APIRouter(prefix="/resumos", tags=["resumos"], dependencies=[Depends(exigir_raiox)])
 MES = r"^\d{4}-(0[1-9]|1[0-2])$"
 
@@ -90,25 +91,25 @@ def extras_texto(d: Texto):
     return rs.ler_extras(d.texto)
 
 
-@router.post("/custos/planilha")
-async def custos_planilha(arquivo: UploadFile = File(...), categoria: str = Form("auto")):
+@router.post("/custos/planilha", dependencies=[Depends(vez_na_fila)])
+def custos_planilha(arquivo: UploadFile = File(...), categoria: str = Form("auto")):
     _checar_cat(categoria)
     try:
-        return rs.ler_planilha_custos(await arquivo.read(), categoria)
+        return rs.ler_planilha_custos(arquivo.file.read(), categoria)
     except Exception as e:
         raise HTTPException(422, f"Não consegui ler a planilha de custos: {e}")
 
 
-async def _arquivos(arquivos: list[UploadFile]) -> list[tuple[str, bytes]]:
+def _arquivos(arquivos: list[UploadFile]) -> list[tuple[str, bytes]]:
     if not arquivos:
         raise HTTPException(422, "Envie pelo menos um relatório.")
-    return [(a.filename or "relatorio.xlsx", await a.read()) for a in arquivos]
+    return [(a.filename or "relatorio.xlsx", a.file.read()) for a in arquivos]
 
 
-@router.post("/previa")
-async def previa(arquivos: list[UploadFile] = File(...), db: Session = Depends(get_db)):
+@router.post("/previa", dependencies=[Depends(vez_na_fila)])
+def previa(arquivos: list[UploadFile] = File(...), db: Session = Depends(get_db)):
     custos, meses, erros = ler_custos(db), [], []
-    for nome, conteudo in await _arquivos(arquivos):
+    for nome, conteudo in _arquivos(arquivos):
         try:
             meses.append(rs.calcular(rs.ler_relatorio(conteudo, nome), custos))
         except Exception as e:
@@ -117,12 +118,12 @@ async def previa(arquivos: list[UploadFile] = File(...), db: Session = Depends(g
     return {"meses": meses, "erros": erros, "saldoTotal": round(sum(m["saldo"] for m in meses), 2)}
 
 
-@router.post("/gerar")
-async def gerar(arquivos: list[UploadFile] = File(...), formato: str = Form("xlsx"), db: Session = Depends(get_db)):
+@router.post("/gerar", dependencies=[Depends(vez_na_fila)])
+def gerar(arquivos: list[UploadFile] = File(...), formato: str = Form("xlsx"), db: Session = Depends(get_db)):
     if formato not in ("xlsx", "pdf", "ambos"):
         raise HTTPException(422, "Formato inválido (xlsx, pdf ou ambos)")
     try:
-        conteudo, nome = rs.gerar_zip(await _arquivos(arquivos), ler_custos(db), formato)
+        conteudo, nome = rs.gerar_zip(_arquivos(arquivos), ler_custos(db), formato)
     except ValueError as e:
         raise HTTPException(422, str(e))
     return Response(conteudo, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{nome}"'})

@@ -1,9 +1,10 @@
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 
 from .. import comparador
+from ..desempenho import vez_na_fila
 
-router = APIRouter(prefix="/comparador", tags=["comparador"])
+router = APIRouter(prefix="/comparador", tags=["comparador"], dependencies=[Depends(vez_na_fila)])
 
 
 def _rodar(extrato, ddata, rende, creditos, datas):
