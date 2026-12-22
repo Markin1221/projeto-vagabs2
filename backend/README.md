@@ -124,7 +124,7 @@ Rotas:
 ## Área restrita (Raio-X do caixa e Resumos financeiros)
 
 Ela pede uma senha própria (`RAIOX_SENHA`), além da senha geral. O token vai no cabeçalho `X-Raiox-Token`.
-**Defina `RAIOX_SENHA` no Render**, porque o padrão está no código.
+Sem `RAIOX_SENHA` definida, a área fica fechada.
 
 ### Raio-X / Tapa Buraco
 É a auditoria mensal do extrato do DDATA Sol, no formato novo: Data, Título, Centro de Custo, Item de Despesa, Valor e Saldo.

@@ -130,7 +130,8 @@ pytest
 | `DATABASE_URL` | Conexão com o Postgres (local ou Neon). A string `postgresql://…` do Neon pode ser colada como vem |
 | `CORS_ORIGENS` | Endereços do frontend que podem chamar a API, separados por vírgula, sem `/` no final |
 | `SENHA_ACESSO` | Senha única do sistema. Vazia = sem senha (só para uso local) |
-| `RAIOX_SENHA` | Senha da área restrita. **Defina em produção** (o valor padrão está no código) |
+| `RAIOX_SENHA` | Senha da área restrita. Sem ela, a área fica fechada |
+| `CONTA_CAIXINHA` | Conta que sai nos lançamentos da caixinha. Sem ela, sai a de exemplo (`12345-6`) |
 | `ANTHROPIC_API_KEY` | Opcional: parecer com IA no Raio-X. Sem ela, o resto funciona |
 | `RAIOX_MODELO` | Opcional: modelo usado no parecer (padrão `claude-sonnet-5-5`) |
 
