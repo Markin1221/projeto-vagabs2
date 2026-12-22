@@ -122,3 +122,10 @@ def test_juntar_tipos_diferentes(tmp_path):
         juntar([mensal, treze])
     afastado = ler_recibos(gerar(tmp_path, [recibo(codigo="000777", periodo="01/12/2026 a 31/12/2026", eventos=[], liquido=0.0)], "c.pdf"))
     assert juntar([treze, afastado])["tipo"] == "13_2"  # correção só com afastado é aceita
+
+
+def test_juntar_devolve_quem_esta_em_cada_pagina(tmp_path):
+    """A tela usa isso para trocar de funcionário quando a pessoa rola o PDF."""
+    orig = ler_recibos(gerar(tmp_path, [MENSAL, OUTRA], "a.pdf"))
+    corr = ler_recibos(gerar(tmp_path, [OUTRA], "b.pdf"))
+    assert juntar([orig, corr])["paginas"] == [["000999", "000888"], ["000888"]]

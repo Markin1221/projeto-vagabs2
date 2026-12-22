@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Dica from "../ui/Dica";
 import Soltar from "../ui/Soltar";
 import Modal from "../ui/Modal";
@@ -56,6 +56,8 @@ export default function Conferencia() {
   const [erro, setErro] = useState("");
   const [lendo, setLendo] = useState(false);
   const [sel, setSel] = useState(null);
+  const [visor, setVisor] = useState({ arquivo: 0, pagina: 0, vez: 0 }); // qual PDF e página o visor mostra
+  const vindoDoPdf = useRef(false);
   const [filtro, setFiltro] = useState("problema");
   const [marcas, setMarcas] = useState({}); // {codigo|evento|item: {tipo: "certo" | "erro", valor}}
   const [cal, setCal] = useState(null); // dias úteis / dom+fer digitados (só folha do mês)
@@ -109,6 +111,19 @@ export default function Conferencia() {
   const totais = comStatus.reduce((t, f) => ({ ...t, [f.st]: (t[f.st] || 0) + 1 }), {});
   const visiveis = filtro === "problema" ? comStatus.filter((f) => f.st !== "ok") : comStatus;
   const atual = comStatus.find((f) => f.codigo === sel);
+
+  // escolheu na lista / Anterior / Próximo: o visor vai até o recibo dele. Rolou o PDF: só troca o funcionário.
+  useEffect(() => {
+    if (vindoDoPdf.current) { vindoDoPdf.current = false; return; }
+    const f = lista.find((x) => x.codigo === sel);
+    if (f) setVisor({ arquivo: f.recibo.arquivo ?? 0, pagina: f.recibo.pagina ?? 0, vez: Date.now() });
+  }, [sel, res]); // eslint-disable-line react-hooks/exhaustive-deps
+  function verPagina(indice) {
+    const codigo = res?.paginas?.[visor.arquivo]?.[indice];
+    setVisor((v) => ({ ...v, pagina: indice }));
+    if (codigo && codigo !== sel) { vindoDoPdf.current = true; setSel(codigo); }
+  }
+  const posAtual = visiveis.findIndex((f) => f.codigo === sel);
 
   // texto da contadora: erros + o que ela marcou como erro na tela (com o valor que ela digitou), menos o que marcou como certo
   const todosErros = useMemo(() => lista.flatMap((f) => f.checagens.filter((c) => {
@@ -235,9 +250,10 @@ export default function Conferencia() {
                 {!visiveis.length && <li className="mudo cf-vazio"><Ok /> Nenhuma pendência.</li>}
               </ul>
             </div>
-            {atual && <Recibo f={atual} url={urls[atual.recibo.arquivo ?? 0]} funcs={funcs} marcas={marcas} aoMarcar={marcar}
+            {atual && <Recibo f={atual} url={urls[visor.arquivo]} alvo={visor} aoVerPagina={verPagina}
+              substituido={(atual.recibo.arquivo ?? 0) !== visor.arquivo} funcs={funcs} marcas={marcas} aoMarcar={marcar}
               aoDigitar={digitarValor} aoAtualizarCadastro={atualizarCadastro} aoVincular={vincular}
-              aoAndar={(passo) => andar(passo)} posicao={`${visiveis.findIndex((f) => f.codigo === sel) + 1} de ${visiveis.length}`} />}
+              aoAndar={(passo) => andar(passo)} posicao={posAtual >= 0 ? `${posAtual + 1} de ${visiveis.length}` : "fora do filtro"} />}
           </section>
 
           <section className="painel">

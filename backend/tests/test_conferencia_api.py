@@ -235,3 +235,8 @@ def test_reimportar_folha_nao_marca_de_novo_quem_tem_recibo(client):
     client.post("/conferencia-folha/funcionarios/importar", files={"arquivo": ("f.xlsx", _xlsx(wb), "application/octet-stream")})
     x = next(x for x in client.get("/conferencia-folha/funcionarios").json() if x["id"] == f["id"])
     assert x["fora_da_folha"] is False and x["forma_pagamento"] == "transferencia"
+
+
+def test_conferir_devolve_paginas(client, tmp_path):
+    j = client.post("/conferencia-folha/conferir", files=[("arquivos", ("r.pdf", pdf(tmp_path, [FULANO, BELTRANA]), "application/pdf"))]).json()
+    assert j["paginas"] == [["000001", "000002"]]

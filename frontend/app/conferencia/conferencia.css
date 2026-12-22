@@ -69,8 +69,13 @@
 .btn.mini { padding: 2px 8px; font-size: 12px; }
 .btn.mini.sel { background: var(--marca); border-color: var(--marca); color: var(--marca-sobre); }
 .cf-pdf { display: grid; gap: 8px; position: sticky; top: 12px; }
-.cf-pdf iframe { width: 100%; height: 640px; border: 1px solid var(--linha); border-radius: var(--raio); background: #fff; }
-.cf-pdf .btn { display: none; }
+.cf-visor { position: relative; height: 680px; overflow: auto; border: 1px solid var(--linha); border-radius: var(--raio);
+  background: var(--painel-2); padding: 8px; display: grid; gap: 8px; align-content: start; justify-items: center; }
+.cf-visor-pag { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.cf-visor-pag canvas { display: block; }
+.cf-visor-carregando { padding: 16px; }
+.link-mini { background: none; border: 0; padding: 2px 0; color: var(--tinta-3); font-size: 12px; text-decoration: underline; cursor: pointer; }
+.link-mini:hover { color: var(--marca); }
 
 /* Texto e planilha */
 .cf-texto { width: 100%; font: inherit; font-size: 13.5px; line-height: 1.5; padding: 12px 14px; border: 1px solid var(--linha);
@@ -82,18 +87,17 @@
 .cf-chips { display: flex; gap: 4px; flex-wrap: wrap; }
 .cf-par { display: flex; gap: 6px; }
 
-@media (max-width: 1500px) {
+@media (max-width: 1700px) {
   .cf-duas { grid-template-columns: 1fr; }
   .cf-pdf { position: static; }
-  .cf-pdf iframe { height: 520px; }
+  .cf-visor { height: 560px; }
 }
 @media (max-width: 760px) {
   .cf-resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cf-area { grid-template-columns: 1fr; }
   .cf-lista { border-right: 0; padding-right: 0; border-bottom: 1px solid var(--linha-2); padding-bottom: 10px; }
   .cf-lista ul { max-height: 260px; }
-  .cf-pdf iframe { display: none; }
-  .cf-pdf .btn { display: inline-flex; }
+  .cf-visor { height: 70vh; }
   .cf-fora, .cf-extra { grid-template-columns: 1fr; }
 }
 
@@ -109,15 +113,13 @@
   background: var(--painel); border-bottom: 1px solid var(--linha); flex-wrap: wrap; }
 .cf-grande-nav { display: flex; gap: 8px; align-items: center; }
 .cf-grande-corpo { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(380px, 1fr); gap: 12px; padding: 12px; min-height: 0; }
-.cf-grande-corpo iframe { width: 100%; height: 100%; border: 1px solid var(--linha); border-radius: var(--raio); background: #fff; }
+.cf-grande-corpo .cf-visor { height: 100%; }
 .cf-grande-conta { min-height: 0; overflow: auto; }
 .cf-grande-conta .tabela-rolo { max-height: none; }
 @media (max-width: 1000px) {
   .cf-grande-corpo { grid-template-columns: 1fr; grid-template-rows: 60vh auto; overflow: auto; }
 }
-@media (max-width: 760px) {
-  .cf-liq .btn { display: none; } /* celular não mostra PDF dentro da página: fica o link "Abrir recibo" */
-}
+
 
 /* Carregamento da conferência */
 .cf-carrega { margin-top: 14px; padding: 16px 18px; border: 1px solid var(--linha); border-radius: var(--raio-g); background: var(--painel-2); display: grid; gap: 12px; }

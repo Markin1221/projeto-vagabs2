@@ -133,7 +133,7 @@ def ler_recibos(pdf_path) -> dict:
         raise ReciboInvalido("Esse PDF não parece ser de recibos.")
     m = PERIODO.search(recibos[0]["periodo"])
     return {"competencia": f"{m.group(2)}/{m.group(3)}" if m else "", "tipo": _tipo(recibos), "recibos": recibos,
-            "paginas_ignoradas": ignoradas}
+            "paginas_ignoradas": ignoradas, "total_paginas": i + 1}
 
 
 def _tipo_certo(lido: dict) -> str | None:
@@ -161,4 +161,12 @@ def juntar(lidos: list[dict]) -> dict:
             por_codigo[r["codigo"]] = dict(r, arquivo=i)
     avisos = [f"Não consegui ler a(s) página(s) {', '.join(map(str, l['paginas_ignoradas']))} do PDF {i + 1}. Confira se falta alguém."
               for i, l in enumerate(lidos) if l.get("paginas_ignoradas")]
-    return {"competencia": base["competencia"], "tipo": tipo, "recibos": list(por_codigo.values()), "avisos": avisos}
+    # código do funcionário em cada página de cada PDF (None = página não lida): a tela troca de funcionário ao rolar o PDF
+    paginas = []
+    for l in lidos:
+        mapa = [None] * l.get("total_paginas", max((r["pagina"] for r in l["recibos"]), default=-1) + 1)
+        for r in l["recibos"]:
+            mapa[r["pagina"]] = r["codigo"]
+        paginas.append(mapa)
+    return {"competencia": base["competencia"], "tipo": tipo, "recibos": list(por_codigo.values()), "avisos": avisos,
+            "paginas": paginas}

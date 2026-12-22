@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { fmt } from "../lib";
 import { Fechar, Chevron, Olho } from "../ui/Icones";
 import { chaveMarca, valorCerto } from "./numero";
+import VisorPdf from "./VisorPdf";
 
 const SITUACAO = { ok: "Certo", erro: "Errado", conferir: "Conferir", info: "Informativo", sem_regra: "Sem regra" };
 const CAMPO = { salario: "salário", plano_odonto: "plano odontológico", plano_saude: "plano de saúde" };
@@ -15,8 +16,8 @@ function refTexto(e) {
   return e.referencia.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 }
 
-// Tabela "no PDF × esperado". Toda linha pode ser marcada como certa ou como errada, mesmo as que o sistema achou
-// certas; ao marcar como errada, ela digita o valor certo e ele vai para o texto da contadora.
+// Tabela "no PDF × esperado". Vale o que o sistema conferiu; se ela discordar de uma linha, muda ali mesmo.
+// Ao marcar como errada, digita o valor certo e ele vai para o texto da contadora.
 function Tabela({ f, marcas, aoMarcar, aoDigitar, aoAtualizarCadastro }) {
   const r = f.recibo;
   const eventoDe = (c) => r.eventos.find((e) => e.codigo === c.codigo && e.descricao === c.item);
@@ -38,17 +39,21 @@ function Tabela({ f, marcas, aoMarcar, aoDigitar, aoAtualizarCadastro }) {
             <td>
               <span className={"selo " + st}>{m ? (m.tipo === "erro" ? "Marcado como erro" : "Marcado como certo") : SITUACAO[c.status]}</span>
               <div className="cf-acoes">
-                <button type="button" className={"btn mini" + (m?.tipo === "certo" ? " sel" : "")} aria-pressed={m?.tipo === "certo"}
-                  onClick={() => aoMarcar(f, c, "certo")}>Está certo</button>
-                <button type="button" className={"btn mini" + (m?.tipo === "erro" ? " sel" : "")} aria-pressed={m?.tipo === "erro"}
-                  onClick={() => aoMarcar(f, c, "erro")}>Está errado</button>
-                {c.campo && c.status !== "ok" && f.funcionario_id && c.valor_pdf_cadastro != null && (
+                {/* o que o sistema diz vale; só muda se ela discordar. "Conferir" é o único que pede uma escolha */}
+                {!m && c.status === "conferir" && <>
+                  <button type="button" className="btn mini" onClick={() => aoMarcar(f, c, "certo")}>Está certo</button>
+                  <button type="button" className="btn mini" onClick={() => aoMarcar(f, c, "erro")}>Está errado</button></>}
+                {!m && c.status !== "conferir" && (
+                  <button type="button" className="link-mini" onClick={() => aoMarcar(f, c, c.status === "erro" ? "certo" : "erro")}>
+                    {c.status === "erro" ? "Na verdade está certo" : "Está errado?"}</button>)}
+                {m && <button type="button" className="link-mini" onClick={() => aoMarcar(f, c, m.tipo)}>Desfazer</button>}
+                {c.campo && c.status !== "ok" && !m && f.funcionario_id && c.valor_pdf_cadastro != null && (
                   <button type="button" className="btn mini" title={`Grava ${fmt(c.valor_pdf_cadastro)} como ${CAMPO[c.campo]} no cadastro`}
                     onClick={() => aoAtualizarCadastro(f, c)}>PDF está certo: atualizar cadastro</button>)}
               </div>
               {m?.tipo === "erro" && (
                 <label className="cf-certo">Valor certo
-                  <input inputMode="decimal" value={m.valor} placeholder="ex.: 1.234,56" aria-invalid={!Number.isFinite(certo)}
+                  <input inputMode="decimal" value={m.valor} placeholder="ex.: 1.234,56" aria-invalid={!Number.isFinite(certo)} autoFocus
                     onChange={(e) => aoDigitar(f, c, e.target.value)} /></label>)}
             </td>
           </tr>);
@@ -58,7 +63,7 @@ function Tabela({ f, marcas, aoMarcar, aoDigitar, aoAtualizarCadastro }) {
 }
 
 // Tela cheia: o recibo grande à esquerda e a conta à direita, com Anterior/Próximo, para conferir sem imprimir.
-function Grande({ f, url, pagina, posicao, aoAndar, onClose, ...tabela }) {
+function Grande({ f, url, alvo, aoVerPagina, posicao, aoAndar, onClose, ...tabela }) {
   const acoes = useRef({}); // as funções mudam a cada render; o atalho de teclado lê sempre a atual
   acoes.current = { aoAndar, onClose };
   useEffect(() => {
@@ -83,7 +88,7 @@ function Grande({ f, url, pagina, posicao, aoAndar, onClose, ...tabela }) {
         </div>
       </header>
       <div className="cf-grande-corpo">
-        <iframe title={`Recibo de ${f.nome}`} src={`${url}#page=${pagina}&zoom=page-width`} key={url + pagina} />
+        <VisorPdf url={url} alvo={alvo} aoVerPagina={aoVerPagina} titulo="Recibos em tamanho grande" />
         <div className="cf-grande-conta"><Tabela f={f} {...tabela} /></div>
       </div>
     </div>
@@ -91,12 +96,11 @@ function Grande({ f, url, pagina, posicao, aoAndar, onClose, ...tabela }) {
 }
 
 // Um funcionário: a conta de cada evento (no PDF × esperado) e, ao lado, a página dele no PDF.
-export default function Recibo({ f, url, funcs, marcas, aoMarcar, aoDigitar, aoAtualizarCadastro, aoVincular, aoAndar, posicao }) {
+export default function Recibo({ f, url, alvo, aoVerPagina, substituido, funcs, marcas, aoMarcar, aoDigitar, aoAtualizarCadastro, aoVincular, aoAndar, posicao }) {
   const [vinculo, setVinculo] = useState("");
   const [grande, setGrande] = useState(false);
   const r = f.recibo;
   const livres = funcs.filter((x) => !x.codigo_folha && !x.fora_da_folha);
-  const pagina = (r.pagina ?? 0) + 1;
   const tabela = { marcas, aoMarcar, aoDigitar, aoAtualizarCadastro };
 
   return (
@@ -124,11 +128,13 @@ export default function Recibo({ f, url, funcs, marcas, aoMarcar, aoDigitar, aoA
         <Tabela f={f} {...tabela} />
         {url && (
           <div className="cf-pdf">
-            <iframe title={`Recibo de ${f.nome}`} src={`${url}#page=${pagina}&view=FitH`} key={url + pagina} />
-            <a className="btn" href={`${url}#page=${pagina}`} target="_blank" rel="noreferrer">Abrir recibo (página {pagina})</a>
+            {substituido && <p className="cf-obs">Este recibo foi trocado pelo PDF corrigido; aqui aparece o PDF que você está olhando.</p>}
+            <VisorPdf url={url} alvo={alvo} aoVerPagina={aoVerPagina} titulo="Recibos" />
+            <a className="link-mini" href={url} target="_blank" rel="noreferrer">Abrir o PDF em outra aba</a>
           </div>)}
       </div>
-      {grande && url && <Grande f={f} url={url} pagina={pagina} posicao={posicao} aoAndar={aoAndar} onClose={() => setGrande(false)} {...tabela} />}
+      {grande && url && <Grande f={f} url={url} alvo={alvo} aoVerPagina={aoVerPagina} posicao={posicao} aoAndar={aoAndar}
+        onClose={() => setGrande(false)} {...tabela} />}
     </div>
   );
 }

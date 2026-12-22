@@ -119,6 +119,7 @@ def _conferir(db: Session, arquivos, dias_uteis=None, dom_fer=None) -> dict:
             cal = {**cal, "dias_uteis": dias_uteis, "dom_fer": dom_fer}
     out = conferir(dados, _casar(db, dados), p, cal)
     out["avisos"] = dados.get("avisos", [])
+    out["paginas"] = dados.get("paginas", [])
     return out
 
 

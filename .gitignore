@@ -4,3 +4,6 @@
 .superpowers/
 .pytest_cache/
 __pycache__/
+
+# worker do pdf.js: copiado do node_modules no npm install (postinstall)
+frontend/public/pdf.worker.min.mjs
