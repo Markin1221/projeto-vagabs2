@@ -144,6 +144,11 @@ class Funcionario(Base):
     quebra_caixa: Mapped[bool] = mapped_column(Boolean, default=False)
     tem_passagem: Mapped[bool] = mapped_column(Boolean, default=False)
     aprendiz: Mapped[bool] = mapped_column(Boolean, default=False)
+    # porcentagens só deste funcionário (fração); vazio = usa a regra geral. Aceitam vazio para entrar no banco que já existe
+    fgts_pct: Mapped[float | None] = mapped_column(Numeric(6, 4), nullable=True)
+    passagem_pct: Mapped[float | None] = mapped_column(Numeric(6, 4), nullable=True)
+    insalubridade_pct: Mapped[float | None] = mapped_column(Numeric(6, 4), nullable=True)
+    periculosidade_pct: Mapped[float | None] = mapped_column(Numeric(6, 4), nullable=True)
     plano_odonto: Mapped[float] = mapped_column(Numeric(10, 2), default=0)
     plano_saude: Mapped[float] = mapped_column(Numeric(10, 2), default=0)
     fora_da_folha: Mapped[bool] = mapped_column(Boolean, default=False)  # diretoria, conselho, assessoria (sem recibo)

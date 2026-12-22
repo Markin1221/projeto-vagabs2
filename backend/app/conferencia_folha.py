@@ -107,6 +107,11 @@ def _br(x: float) -> str:
 
 
 def conferir_recibo(rec: dict, func: dict | None, tipo: str, p: dict, cal: dict | None, colegas: list[dict]) -> list[dict]:
+    # porcentagem escrita no cadastro do funcionário vale no lugar da regra geral
+    p = {**p, **{k: float(func[k]) for k in ("passagem_pct", "insalubridade_pct", "periculosidade_pct", "fgts_pct")
+                 if func and func.get(k) is not None}}
+    if func and func.get("fgts_pct") is not None:
+        p["fgts_aprendiz_pct"] = p["fgts_pct"]
     tol = p["tolerancia"]
     cod = p["codigos"]
     S = _f(func.get("salario")) if func and func.get("salario") else rec["salario_base"]
@@ -150,10 +155,10 @@ def conferir_recibo(rec: dict, func: dict | None, tipo: str, p: dict, cal: dict 
             out.append(_chk(c, item, v, S * a, f"salário {_br(S)} × {avos:g}/12", tol, **sal_kw))
         elif regra == "insalubridade":
             esp = p["salario_minimo"] * p["insalubridade_pct"] * prop
-            out.append(_chk(c, item, v, esp, f"10% do mínimo {_br(p['salario_minimo'])}" + (f" × {avos:g}/12" if treze else f" × {h:.2f} h / 220"),
+            out.append(_chk(c, item, v, esp, f"{p['insalubridade_pct'] * 100:g}% do mínimo {_br(p['salario_minimo'])}" + (f" × {avos:g}/12" if treze else f" × {h:.2f} h / 220"),
                             tol, "conferir" if incompleto else "erro"))
         elif regra == "periculosidade":
-            out.append(_chk(c, item, v, S * p["periculosidade_pct"] * prop, "30% do salário", tol, "conferir" if incompleto else "erro"))
+            out.append(_chk(c, item, v, S * p["periculosidade_pct"] * prop, f"{p['periculosidade_pct'] * 100:g}% do salário", tol, "conferir" if incompleto else "erro"))
         elif regra == "quebra_caixa":
             out.append(_chk(c, item, v, p["quebra_caixa_valor"] * a, f"valor fixo {_br(p['quebra_caixa_valor'])}", tol,
                             "conferir" if incompleto else "erro"))

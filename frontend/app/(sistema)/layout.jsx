@@ -10,11 +10,12 @@ import Mascote from "../ui/Mascote";
 import Cofrinho from "../ui/Cofrinho";
 import { API, lerToken } from "../lib";
 import { ConfigProvider } from "../config";
-import { Folha as IconeFolha, Conferir, Etiqueta, Comparar, Cofre, Engrenagem, Sol, Lua, Onibus, Caixa, Grafico, Calendario } from "../ui/Icones";
+import { Folha as IconeFolha, Conferir, Etiqueta, Comparar, Cofre, Engrenagem, Sol, Lua, Onibus, Caixa, Grafico, Calendario, Pessoas } from "../ui/Icones";
 
 const FERRAMENTAS = [
   { href: "/folha", curto: "Folha", nome: "Folha de pagamento", Icone: IconeFolha, titulo: "Lançamentos da folha", desc: "Converta o Resumo Geral dos PDFs em lançamentos prontos para importar." },
   { href: "/conferencia", curto: "Conferir", nome: "Conferência da folha", Icone: Conferir, titulo: "Conferência da folha", desc: "Confira os recibos de cada funcionário e gere a planilha de pagamento." },
+  { href: "/funcionarios", curto: "Equipe", nome: "Funcionários", Icone: Pessoas, titulo: "Funcionários", desc: "Salário base, porcentagens e quem é jovem aprendiz." },
   { href: "/quinzena", curto: "Quinzena", nome: "Quinzena dos permissionários", Icone: Etiqueta, titulo: "Quinzena dos permissionários", desc: "Transforme o relatório de remuneração da quinzena em lançamentos por item." },
   { href: "/extrato", curto: "Extrato", nome: "Extrato × DDATA", Icone: Comparar, titulo: "Extrato × DDATA", desc: "Encontre os pagamentos do banco que ainda não foram lançados no DDATA Sol." },
   { href: "/caixinha", curto: "Caixinha", nome: "Caixinha", Icone: Cofre, titulo: "Caixinha", desc: "Transforme a planilha da caixinha do mês no CSV de importação." },

@@ -10,7 +10,7 @@ const VAZIO = { nome: "", codigo_folha: "", cargo: "", salario: "", status: "ATI
   agencia: "", banco_obs: "", insalubridade: false, periculosidade: false, quebra_caixa: false, tem_passagem: false, aprendiz: false,
   plano_odonto: 0, plano_saude: 0, fora_da_folha: false, valor_fixo: "", ordem: 1000 };
 const MARCAS = [["insalubridade", "Insalubridade"], ["periculosidade", "Periculosidade"], ["quebra_caixa", "Quebra de caixa"],
-  ["tem_passagem", "Tem passagem"], ["aprendiz", "Aprendiz (FGTS 2%)"], ["fora_da_folha", "Recebe sem recibo (diretoria, conselho…)"]];
+  ["tem_passagem", "Tem passagem"], ["aprendiz", "Jovem aprendiz (FGTS 2%)"], ["fora_da_folha", "Recebe sem recibo (diretoria, conselho…)"]];
 const PARAMS = [["salario_minimo", "Salário mínimo"], ["quebra_caixa_valor", "Quebra de caixa (R$)"], ["insalubridade_pct", "Insalubridade (fração do mínimo)"],
   ["periculosidade_pct", "Periculosidade (fração)"], ["adicional_noturno_pct", "Adicional noturno (fração)"], ["passagem_pct", "Passagem (fração)"],
   ["adiantamento_pct", "Adiantamento (fração)"], ["fgts_pct", "FGTS"], ["fgts_aprendiz_pct", "FGTS aprendiz"], ["tolerancia", "Tolerância (R$)"]];

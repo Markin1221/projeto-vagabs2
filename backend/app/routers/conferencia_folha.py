@@ -10,7 +10,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from openpyxl import load_workbook
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -24,7 +24,8 @@ from ..seed.carregar import PARAMETROS_FOLHA_PADRAO
 
 router = APIRouter(prefix="/conferencia-folha", tags=["conferencia-folha"])
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-NUMERICOS = ("salario", "plano_odonto", "plano_saude", "valor_fixo")
+NUMERICOS = ("salario", "plano_odonto", "plano_saude", "valor_fixo",
+             "fgts_pct", "passagem_pct", "insalubridade_pct", "periculosidade_pct")
 
 
 class FuncionarioIn(BaseModel):
@@ -44,6 +45,10 @@ class FuncionarioIn(BaseModel):
     quebra_caixa: bool = False
     tem_passagem: bool = False
     aprendiz: bool = False
+    fgts_pct: float | None = Field(None, ge=0, le=1)
+    passagem_pct: float | None = Field(None, ge=0, le=1)
+    insalubridade_pct: float | None = Field(None, ge=0, le=1)
+    periculosidade_pct: float | None = Field(None, ge=0, le=1)
     plano_odonto: float = 0
     plano_saude: float = 0
     fora_da_folha: bool = False
@@ -235,7 +240,7 @@ def vincular(d: VincularIn, db: Session = Depends(get_db)):
         if not f:
             raise HTTPException(404, "Funcionário não encontrado")
     else:
-        f = Funcionario(nome=nome_pessoa(d.nome_pdf), cargo=d.cargo, salario=d.salario)
+        f = Funcionario(nome=nome_pessoa(d.nome_pdf), cargo=d.cargo, salario=d.salario, aprendiz="aprendiz" in d.cargo.lower())
         db.add(f)
     f.codigo_folha, f.fora_da_folha = d.codigo_folha, False
     db.commit()
@@ -376,7 +381,7 @@ def _importar_folha(ws, imp: _Importador):
                 f.fora_da_folha, f.valor_fixo = True, _num(col("VALOR"))
         else:
             f.cargo = _txt(col("CARGO")) or f.cargo
-            f.aprendiz = "aprendiz" in f.cargo.lower()
+            f.aprendiz = f.aprendiz or "aprendiz" in f.cargo.lower()  # marcado à mão não desmarca
             st = _txt(col("STATUS")).upper()
             f.status = "AFASTADO" if st == "AFASTADO" else "ATIVO"
             if forma == "conta":

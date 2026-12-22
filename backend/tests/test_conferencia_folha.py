@@ -192,6 +192,23 @@ def test_fgts_aprendiz():
     assert check(conferir_recibo(r, func(salario=812.34), "mensal", P, NOV, []), "FGTS")["status"] == "erro"
 
 
+def test_fgts_do_funcionario_vale_mais_que_a_regra():
+    r = rec([sal()], fgts=150.0)
+    for aprendiz in (False, True):
+        c = check(conferir_recibo(r, func(fgts_pct=0.05, aprendiz=aprendiz), "mensal", P, NOV, []), "FGTS")
+        assert c["status"] == "ok" and c["como"].startswith("5% de")
+
+
+def test_porcentagens_do_funcionario():
+    r = rec([sal(), ("020", "Periculosidade", None, 600.0, "V"), ("030", "Insalubridade", None, 324.2, "V")])
+    r["eventos"][1]["codigo"] = next(c for c, v in P["codigos"].items() if v == "periculosidade")
+    r["eventos"][2]["codigo"] = next(c for c, v in P["codigos"].items() if v == "insalubridade")
+    ch = conferir_recibo(r, func(periculosidade_pct=0.20, insalubridade_pct=0.20), "mensal", P, NOV, [])
+    assert [check(ch, n)["status"] for n in ("Periculosidade", "Insalubridade")] == ["ok", "ok"]
+    ch = conferir_recibo(rec([sal()]), func(tem_passagem=True, passagem_pct=0.03), "mensal", P, NOV, [])
+    assert check(ch, "105")["sugestao"] == 90.0
+
+
 def test_liquido_errado():
     r = rec([sal()], liquido=2500.0)
     assert check(conferir_recibo(r, func(), "mensal", P, NOV, []), "Líquido")["status"] == "erro"

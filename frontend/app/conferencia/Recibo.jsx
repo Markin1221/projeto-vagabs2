@@ -96,10 +96,11 @@ function Grande({ f, url, alvo, aoVerPagina, posicao, aoAndar, onClose, ...tabel
 }
 
 // Um funcionário: a conta de cada evento (no PDF × esperado) e, ao lado, a página dele no PDF.
-export default function Recibo({ f, url, alvo, aoVerPagina, substituido, funcs, marcas, aoMarcar, aoDigitar, aoAtualizarCadastro, aoVincular, aoAndar, posicao }) {
+export default function Recibo({ f, url, alvo, aoVerPagina, substituido, funcs, marcas, aoMarcar, aoDigitar, aoAtualizarCadastro, aoVincular, aoMarcarAprendiz, aoAndar, posicao }) {
   const [vinculo, setVinculo] = useState("");
   const [grande, setGrande] = useState(false);
   const r = f.recibo;
+  const cadastro = funcs.find((x) => x.id === f.funcionario_id);
   const livres = funcs.filter((x) => !x.codigo_folha && !x.fora_da_folha);
   const tabela = { marcas, aoMarcar, aoDigitar, aoAtualizarCadastro };
 
@@ -110,7 +111,10 @@ export default function Recibo({ f, url, alvo, aoVerPagina, substituido, funcs, 
           <p className="mudo">{r.cargo} · {r.departamento} · código {f.codigo}{f.situacao !== "ATIVO" && <> · <b>{f.situacao.toLowerCase()}</b></>}</p>
           {semAcento(r.nome) !== semAcento(f.nome) && f.funcionario_id && (
             <p className="cf-obs">No PDF: <b>{r.nome}</b>. Confira se é a mesma pessoa do cadastro (a conta e o CPF dela vão para a planilha).</p>)}
-          {r.obs && <p className="cf-obs">{r.obs}</p>}</div>
+          {r.obs && <p className="cf-obs">{r.obs}</p>}
+          {cadastro && (
+            <label className="marca"><input type="checkbox" checked={!!cadastro.aprendiz} onChange={(e) => aoMarcarAprendiz(f, e.target.checked)} />
+              Jovem aprendiz</label>)}</div>
         <div className="cf-liq"><span>Líquido</span><b>R$ {fmt(r.liquido)}</b>
           {url && <button type="button" className="btn primario" onClick={() => setGrande(true)}><Olho />Ver recibo grande</button>}</div>
       </div>

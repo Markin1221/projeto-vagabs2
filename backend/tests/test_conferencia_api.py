@@ -196,6 +196,29 @@ def test_importar_folha_marca_aprendiz(client):
     assert client.get("/conferencia-folha/funcionarios").json()[0]["aprendiz"] is True
 
 
+def test_reimportar_folha_nao_desmarca_aprendiz(client):
+    cadastrar(client, nome="Jovem Inventado", aprendiz=True)
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["NOME", "STATUS", "CARGO", "SALÁRIO", "CONTA", "CPF"])
+    ws.append(["Jovem Inventado", "ATIVO", "Auxiliar", 300, "1-1", "0"])
+    client.post("/conferencia-folha/funcionarios/importar", files={"arquivo": ("f.xlsx", _xlsx(wb), "application/octet-stream")})
+    assert client.get("/conferencia-folha/funcionarios").json()[0]["aprendiz"] is True
+
+
+def test_porcentagens_no_cadastro(client):
+    f = cadastrar(client, fgts_pct=0.05, passagem_pct=0.03)
+    assert (f["fgts_pct"], f["passagem_pct"], f["periculosidade_pct"], f["insalubridade_pct"]) == (0.05, 0.03, None, None)
+    r = client.put(f"/conferencia-folha/funcionarios/{f['id']}", json={**f, "fgts_pct": 8})
+    assert r.status_code == 422
+
+
+def test_vincular_marca_aprendiz_pelo_cargo(client):
+    r = client.post("/conferencia-folha/vincular", json={"codigo_folha": "000009", "nome_pdf": "JOVEM INVENTADO",
+                                                         "cargo": "Jovem Aprendiz", "salario": 800})
+    assert r.json()["aprendiz"] is True
+
+
 def test_casamento_exato_vem_antes_do_aproximado(client, tmp_path):
     """MARIA (nova, sem cadastro) aparece antes de MARIO no PDF: não pode ficar com o cadastro do Mario."""
     mario = cadastrar(client, nome="Mario Silva Santos", conta="111-1")

@@ -151,8 +151,20 @@ export default function Conferencia() {
     const atual = funcs.find((x) => x.id === f.funcionario_id);
     await api(`/conferencia-folha/funcionarios/${atual.id}`, { method: "PUT", body: JSON.stringify({ ...atual, [c.campo]: c.valor_pdf_cadastro }) });
   });
+  const marcarAprendiz = (f, aprendiz) => acao(async () => {
+    const atual = funcs.find((x) => x.id === f.funcionario_id);
+    await api(`/conferencia-folha/funcionarios/${atual.id}`, { method: "PUT", body: JSON.stringify({ ...atual, aprendiz }) });
+  });
   const vincular = (f, funcionario_id) => acao(() => api("/conferencia-folha/vincular", { method: "POST", body: JSON.stringify({
     codigo_folha: f.codigo, nome_pdf: f.recibo.nome, funcionario_id, salario: f.recibo.salario_base, cargo: f.recibo.cargo }) }));
+  const semCadastro = lista.filter((f) => !f.funcionario_id);
+  function criarTodos() {
+    if (!window.confirm(`Criar o cadastro de ${semCadastro.length} funcionário(s) a partir dos recibos? Se algum já está cadastrado com outro nome, vincule esse antes.`)) return;
+    acao(async () => {
+      for (const f of semCadastro) await api("/conferencia-folha/vincular", { method: "POST", body: JSON.stringify({
+        codigo_folha: f.codigo, nome_pdf: f.recibo.nome, funcionario_id: null, salario: f.recibo.salario_base, cargo: f.recibo.cargo }) });
+    });
+  }
   const marcar = (f, c, tipo) => setMarcas((m) => {
     const k = chaveMarca(f.codigo, c); const n = { ...m };
     if (n[k]?.tipo === tipo) delete n[k]; else n[k] = { tipo, valor: tipo === "erro" ? fmtValor(c.esperado ?? c.sugestao) : "" };
@@ -231,6 +243,10 @@ export default function Conferencia() {
                 <small title={res.calendario.feriados.join(", ")}>{res.calendario.feriados.length} feriado(s) no mês</small></div>)}
           </div>
 
+          {semCadastro.length > 0 && (
+            <div className="cf-aviso"><Alerta /><span>{semCadastro.length} funcionário(s) do PDF ainda sem cadastro.</span>
+              <button type="button" className="btn primario" disabled={lendo} onClick={criarTodos}><Mais />Criar todos</button></div>)}
+
           {salariosDoPdf.length > 1 && (
             <div className="cf-aviso"><Alerta /><span>{salariosDoPdf.length} salários do cadastro não batem com o PDF (ou estão vazios).</span>
               <button type="button" className="btn" onClick={() => usarSalariosDoPdf(salariosDoPdf)}>Usar os salários do PDF</button></div>)}
@@ -252,7 +268,7 @@ export default function Conferencia() {
             </div>
             {atual && <Recibo f={atual} url={urls[visor.arquivo]} alvo={visor} aoVerPagina={verPagina}
               substituido={(atual.recibo.arquivo ?? 0) !== visor.arquivo} funcs={funcs} marcas={marcas} aoMarcar={marcar}
-              aoDigitar={digitarValor} aoAtualizarCadastro={atualizarCadastro} aoVincular={vincular}
+              aoDigitar={digitarValor} aoAtualizarCadastro={atualizarCadastro} aoVincular={vincular} aoMarcarAprendiz={marcarAprendiz}
               aoAndar={(passo) => andar(passo)} posicao={posAtual >= 0 ? `${posAtual + 1} de ${visiveis.length}` : "fora do filtro"} />}
           </section>
 
