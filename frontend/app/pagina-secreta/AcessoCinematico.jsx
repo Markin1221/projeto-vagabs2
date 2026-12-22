@@ -104,7 +104,7 @@ export default function AcessoCinematico({ aoTerminar }) {
         <div className="sec-gov">
           <div className="sec-gov-topo"><span>Bureau Secreto · VAGABS</span><span>Divisão de Inteligência Financeira</span></div>
           <div className="sec-gov-centro">
-            <div className="sec-gov-brasao"><img src="/logo-secreto.png" alt="" /></div>
+            <div className="sec-gov-brasao"><img src="/logo-secreto.webp" alt="" /></div>
             <h1>Sistema Integrado de Inteligência</h1>
             <p className="sec-gov-sub">Acesso restrito · Classificação: ultrassecreto</p>
             <div className="sec-gov-barra">{Array.from({ length: BLOCOS }, (_, i) => <i key={i} className={i < cheios ? "on" : ""} />)}</div>

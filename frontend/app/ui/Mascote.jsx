@@ -178,6 +178,7 @@ export default function Mascote({ linha }) {
 
       let ant = performance.now(), raf = 0;
       function quadro(agora) {
+        if (!reduz && agora - ant < 30) { raf = requestAnimationFrame(quadro); return; } // 30 quadros por segundo bastam
         const dt = Math.min(0.05, (agora - ant) / 1000); ant = agora; t += dt; tEstado += dt;
         // escolhe o que fazer
         if (estado === "ocupado") { if (Math.abs(tx - bx) < 8) tx = tx < W * 0.5 ? W * 0.8 : W * 0.2; }

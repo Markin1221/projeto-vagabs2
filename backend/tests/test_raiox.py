@@ -66,3 +66,9 @@ def test_completa_quinzena_paga_no_mes_seguinte_nao_falta():
     c = raiox.analise_completa([jun, jul])
     esperado = {(l, "2ª quinz. jun/26") for l in raiox.LINHAS} | {(l, "1ª quinz. jul/26") for l in raiox.LINHAS[:2]}
     assert {(f["linha"], f["ref"]) for f in c["faltando"]} == esperado
+
+
+def test_sem_senha_definida_a_aba_fica_fechada(client, monkeypatch):
+    monkeypatch.setattr(config, "RAIOX_SENHA", "")
+    assert client.post("/raiox/login", json={"senha": ""}).status_code == 403
+    assert client.get("/raiox/meses", headers={"X-Raiox-Token": rota._token()}).status_code == 403

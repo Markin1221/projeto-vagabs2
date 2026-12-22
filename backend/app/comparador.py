@@ -228,18 +228,22 @@ def _subconjunto(valores, alvo, limite=200000):
 def _agrupar(faltando, sobras):
     """Uma linha da planilha pode ser a soma de vários lançamentos do banco (ex.: 'dda' = todos os boletos do dia)."""
     usados, agrupados, restam = set(), [], []
+    linhas = {l["i"]: l for l in faltando.assign(i=faltando.index).to_dict("records")}
+    por_dia = defaultdict(list)
+    for i, l in linhas.items():
+        por_dia[l["Data"], l["Tipo"]].append(i)
     for so in sorted(sobras, key=lambda x: -abs(x["Valor"])):
         tipo = "Débito" if so["Valor"] < 0 else "Crédito"
-        cand = [i for i in faltando.index if i not in usados and faltando.at[i, "Data"] == so["Data"] and faltando.at[i, "Tipo"] == tipo]
+        cand = [i for i in por_dia.get((so["Data"], tipo), []) if i not in usados]
         if "dda" in str(so["Descrição"]).lower():
-            cand = [i for i in cand if "boleto" in str(faltando.at[i, "Histórico"]).lower()]
-        vals = [int(round(faltando.at[i, "Valor"] * 100)) for i in cand]
+            cand = [i for i in cand if "boleto" in str(linhas[i]["Histórico"]).lower()]
+        vals = [int(round(linhas[i]["Valor"] * 100)) for i in cand]
         achou = _subconjunto(vals, int(round(abs(so["Valor"]) * 100))) if 2 <= len(cand) <= 80 else None
         if achou and len(achou) >= 2:
             sel = [cand[k] for k in achou]
             usados.update(sel)
             agrupados.append({**so, "Lançamentos no banco": len(sel),
-                              "Detalhe": "; ".join(str(faltando.at[i, "Detalhe"]) for i in sel)})
+                              "Detalhe": "; ".join(str(linhas[i]["Detalhe"]) for i in sel)})
         else:
             restam.append(so)
     return faltando.drop(index=list(usados)), restam, agrupados
@@ -260,12 +264,19 @@ def comparar(extrato, ddata, ignorar_rende=True, ignorar_creditos=False, ignorar
     ddata["_dt"] = pd.to_datetime(ddata["Data"], format="%d/%m/%Y")
     chave = (lambda d, v: v) if ignorar_datas else (lambda d, v: (d, v))
 
+    # listas em vez de ddata.at[...]: ler célula a célula no pandas custa umas 100 vezes mais
+    vazio = [""] * len(ddata)
+    d_data, d_valor, d_dt = ddata["Data"].tolist(), ddata["Valor"].tolist(), ddata["_dt"].tolist()
+    d_titulo = ddata["Título"].tolist() if "Título" in ddata.columns else vazio
+    d_desc = ddata["Descrição"].tolist() if "Descrição" in ddata.columns else vazio
+    e_data, e_dt, e_chave = extrato["Data"].tolist(), extrato["_dt"].tolist(), [round(v, 2) for v in extrato["_chave"].tolist()]
+
     pool = defaultdict(list)
     for pos in range(len(ddata)):
-        pool[chave(ddata.at[pos, "Data"], ddata.at[pos, "Valor"])].append(pos)
+        pool[chave(d_data[pos], d_valor[pos])].append(pos)
     faltando_pos = []
     for pos in range(len(extrato)):
-        k = chave(extrato.at[pos, "Data"], round(extrato.at[pos, "_chave"], 2))
+        k = chave(e_data[pos], e_chave[pos])
         if pool[k]:
             pool[k].pop(0)
         else:
@@ -278,25 +289,23 @@ def comparar(extrato, ddata, ignorar_rende=True, ignorar_creditos=False, ignorar
     else:
         por_valor = defaultdict(list)
         for p in restantes:
-            por_valor[round(ddata.at[p, "Valor"], 2)].append(p)
+            por_valor[round(d_valor[p], 2)].append(p)
         for pos in faltando_pos:
-            candidatos = [p for p in por_valor.get(round(extrato.at[pos, "_chave"], 2), [])
-                          if abs((ddata.at[p, "_dt"] - extrato.at[pos, "_dt"]).days) <= JANELA_DIAS]  # só datas próximas
+            candidatos = [p for p in por_valor.get(e_chave[pos], [])
+                          if abs((d_dt[p] - e_dt[pos]).days) <= JANELA_DIAS]  # só datas próximas
             if candidatos:
-                melhor = min(candidatos, key=lambda p: abs((ddata.at[p, "_dt"] - extrato.at[pos, "_dt"]).days))
-                por_valor[round(extrato.at[pos, "_chave"], 2)].remove(melhor)
+                melhor = min(candidatos, key=lambda p: abs((d_dt[p] - e_dt[pos]).days))
+                por_valor[e_chave[pos]].remove(melhor)
                 consumidos.add(melhor)
                 linha = extrato.loc[pos].drop(["_chave", "_dt"]).to_dict()
-                linha["Data na planilha"] = ddata.at[melhor, "Data"]
-                linha["Título na planilha"] = ddata.at[melhor, "Título"] if "Título" in ddata.columns else ""
-                linha["Descrição na planilha"] = ddata.at[melhor, "Descrição"] if "Descrição" in ddata.columns else ""
-                linha["Diferença (dias)"] = int((ddata.at[melhor, "_dt"] - extrato.at[pos, "_dt"]).days)
+                linha["Data na planilha"] = d_data[melhor]
+                linha["Título na planilha"] = d_titulo[melhor]
+                linha["Descrição na planilha"] = d_desc[melhor]
+                linha["Diferença (dias)"] = (d_dt[melhor] - e_dt[pos]).days
                 outra_data.append(linha)
             else:
                 faltando_real.append(pos)
-    sobras = [{"Data": ddata.at[p, "Data"], "Valor": ddata.at[p, "Valor"],
-               "Título": ddata.at[p, "Título"] if "Título" in ddata.columns else "",
-               "Descrição": ddata.at[p, "Descrição"] if "Descrição" in ddata.columns else ""}
+    sobras = [{"Data": d_data[p], "Valor": d_valor[p], "Título": d_titulo[p], "Descrição": d_desc[p]}
               for p in restantes if p not in consumidos]
     faltando_df, sobras, agrupados = _agrupar(extrato.loc[faltando_real].drop(columns=["_chave", "_dt"]), sobras)
     return {"origem": origem, "n_extrato": len(extrato), "n_ddata": len(ddata), "faltando": faltando_df,

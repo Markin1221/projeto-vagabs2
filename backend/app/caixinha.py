@@ -8,10 +8,10 @@ import re
 import unicodedata
 from datetime import date, datetime
 
-
+from . import config
 from .folha import COLUNAS, codigo_item
 
-CONTA = "12345-6"
+CONTA = config.CONTA_CAIXINHA
 DESCRICAO = OBS = "Caixinha"
 STATUS = "PAGO"
 

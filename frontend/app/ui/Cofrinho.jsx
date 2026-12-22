@@ -205,6 +205,7 @@ export default function Cofrinho() {
 
       let ant = performance.now(), raf = 0, acc = 0, tick = 0;
       function quadro(agora) {
+        if (!reduz && agora - ant < 30) { raf = requestAnimationFrame(quadro); return; } // 30 quadros por segundo bastam
         const dt = Math.min(0.05, (agora - ant) / 1000); ant = agora; t += dt; acc += dt;
         const m = mood();
         // necessidades

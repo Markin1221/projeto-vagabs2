@@ -16,7 +16,9 @@ services:
         sync: false
       - key: SENHA_ACESSO      # senha única do sistema (sem ela, qualquer pessoa com o link entra)
         sync: false
-      - key: RAIOX_SENHA       # senha da aba Raio-X do caixa (padrão: troque-esta-senha)
+      - key: CONTA_CAIXINHA    # conta que sai nos lançamentos da caixinha (sem ela sai a de exemplo, 12345-6)
+        sync: false
+      - key: RAIOX_SENHA       # senha da aba Raio-X do caixa (sem ela a aba fica fechada)
         sync: false
       - key: ANTHROPIC_API_KEY # chave da API da Anthropic para o parecer da IA no Raio-X (sem ela o parecer fica desligado)
         sync: false

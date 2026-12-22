@@ -60,7 +60,7 @@ export default function CascaSecreta({ children }) {
       <div className="app modo-secreto">
         <nav className="lateral" aria-label="Bureau Secreto">
           <div className="marca-app sec-cracha">
-            <div className="sec-cracha-placa"><img src="/logo-secreto.png" alt="VAGABS — Vigilância Avançada e Gestão de Ameaças: Bureau Secreto" /></div>
+            <div className="sec-cracha-placa"><img src="/logo-secreto.webp" alt="VAGABS — Vigilância Avançada e Gestão de Ameaças: Bureau Secreto" /></div>
             <small><span>Credencial</span><b>Nível 3</b></small>
           </div>
           <ul>

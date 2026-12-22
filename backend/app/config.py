@@ -27,10 +27,13 @@ CORS_ORIGENS = [o.strip().rstrip("/") for o in os.getenv("CORS_ORIGENS", "http:/
 
 SEED_AO_SUBIR = os.getenv("SEED_AO_SUBIR") == "1"  # ligado no Docker: dados base entram no mesmo processo da API
 
+# Conta que sai nos lançamentos da caixinha. A verdadeira fica só no ambiente (o repositório é público)
+CONTA_CAIXINHA = os.getenv("CONTA_CAIXINHA", "12345-6").strip()
+
 # Senha de acesso ao sistema. Vazia = sem senha (uso local). No Render, defina SENHA_ACESSO.
 SENHA_ACESSO = os.getenv("SENHA_ACESSO", "").strip()  # copiar/colar costuma trazer espaço ou quebra de linha no fim
 
 # Aba Raio-X do caixa: senha própria (além da senha geral) e IA para o parecer
-RAIOX_SENHA = os.getenv("RAIOX_SENHA", "troque-esta-senha").strip()
+RAIOX_SENHA = os.getenv("RAIOX_SENHA", "").strip()  # sem ela a aba fica fechada
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()  # sem chave o parecer fica desligado (o resto funciona)
 RAIOX_MODELO = os.getenv("RAIOX_MODELO", "claude-sonnet-5-5").strip()

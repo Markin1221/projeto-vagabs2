@@ -36,7 +36,7 @@ def _token() -> str:
 
 
 def exigir_raiox(x_raiox_token: str = Header(default="")):
-    if not hmac.compare_digest(x_raiox_token.strip(), _token()):
+    if not config.RAIOX_SENHA or not hmac.compare_digest(x_raiox_token.strip(), _token()):
         raise HTTPException(403, "Área protegida. Entre com a senha do Raio-X.")
 
 
@@ -46,6 +46,8 @@ class Login(BaseModel):
 
 @router.post("/login")
 def login(d: Login):
+    if not config.RAIOX_SENHA:
+        raise HTTPException(403, "Aba fechada: defina RAIOX_SENHA no servidor.")
     if not hmac.compare_digest(d.senha.strip(), config.RAIOX_SENHA):
         time.sleep(0.8)
         raise HTTPException(403, "Senha do Raio-X incorreta")
