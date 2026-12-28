@@ -31,13 +31,21 @@ export default function LayoutSistema({ children }) {
   const [tema, setTema] = useState("light");
   const [mascote, setMascote] = useState("ambos"); // ambos | onibus | cofrinho | nenhum
   const [menuMascote, setMenuMascote] = useState(false);
-  const [acesso, setAcesso] = useState("conectando"); // conectando | login | ok | falha
+  const [acesso, setAcesso] = useState("conectando"); // conectando | login | ok | falha | expirada
+  const [contato, setContato] = useState("");
   const conectar = () => {
     setAcesso("conectando");
     fetch(API + "/saude").then((r) => r.json())
-      .then((c) => setAcesso(!c.protegido || lerToken() ? "ok" : "login")).catch(() => setAcesso("falha"));
+      .then((c) => { if (c.licenca === "expirada") { setContato(c.contato || ""); setAcesso("expirada"); } else setAcesso(!c.protegido || lerToken() ? "ok" : "login"); })
+      .catch(() => setAcesso("falha"));
   };
-  useEffect(() => { conectar(); const volta = () => setAcesso("login"); window.addEventListener("vagabs-401", volta); return () => window.removeEventListener("vagabs-401", volta); }, []);
+  useEffect(() => {
+    conectar();
+    const volta = () => setAcesso("login");
+    const venceu = (e) => { setContato(e.detail || ""); setAcesso("expirada"); };
+    window.addEventListener("vagabs-401", volta); window.addEventListener("vagabs-licenca", venceu);
+    return () => { window.removeEventListener("vagabs-401", volta); window.removeEventListener("vagabs-licenca", venceu); };
+  }, []);
   useEffect(() => { setTema(document.documentElement.dataset.theme || "light"); try { const m = localStorage.getItem("vagabs-mascote"); setMascote(["ambos", "onibus", "cofrinho", "nenhum"].includes(m) ? m : m === "off" ? "nenhum" : "ambos"); } catch {} }, []);
   function escolherMascote(v) {
     setMascote(v); setMenuMascote(false);
@@ -69,7 +77,9 @@ export default function LayoutSistema({ children }) {
       <ConfigProvider>
         {acesso === "login" ? <Login aoEntrar={() => setAcesso("ok")} /> : (
           <Entrada>
-            {acesso === "conectando"
+            {acesso === "expirada"
+              ? <div className="entrada-form"><h1>Licença expirada</h1><p className="msg ruim" role="alert">O acesso ao VAGABS está suspenso.</p>{contato && <p className="mudo">{contato}</p>}</div>
+              : acesso === "conectando"
               ? <div className="entrada-form" role="status"><h1>Conectando…</h1><p className="mudo"><span className="giro" /> Acordando o servidor. Na primeira vez do dia pode levar cerca de um minuto.</p></div>
               : <div className="entrada-form"><h1>Sem conexão</h1><p className="msg ruim" role="alert">Não consegui falar com o servidor. Confira a internet e tente de novo.</p><button type="button" className="btn primario grande" onClick={conectar}>Tentar de novo</button></div>}
           </Entrada>)}

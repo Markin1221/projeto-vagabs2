@@ -24,6 +24,7 @@ export async function autFetch(url, opcoes = {}) {
   } catch (x) { sinalizar(-1, true); throw x; }
   sinalizar(-1, !r.ok && r.status !== 401);
   if (r.status === 401 && typeof window !== "undefined") { guardarToken(""); window.dispatchEvent(new Event("vagabs-401")); }
+  if (r.status === 503 && typeof window !== "undefined") { const c = await r.clone().json().catch(() => ({})); if (c.licenca === "expirada") window.dispatchEvent(new CustomEvent("vagabs-licenca", { detail: c.contato })); }
   return r;
 }
 
