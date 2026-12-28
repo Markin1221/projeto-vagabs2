@@ -29,11 +29,13 @@ Ou pela linha de comando, apontando para o mesmo banco:
 """
 import calendar
 import datetime as dt
+import hashlib
 import json
 import os
 import time
 import urllib.request
 
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import Column, String
 
@@ -49,7 +51,9 @@ SENHA_BLOQUEAR = os.getenv("LICENCA_SENHA_BLOQUEAR", "bloquear vagabs").strip().
 SENHA_DEFINIR = os.getenv("LICENCA_SENHA_DEFINIR", "licenca").strip().lower()  # "licenca 2027-02-01"
 POLL_SEG = int(os.getenv("LICENCA_POLL_SEG", "600"))
 
-ABERTAS = ("/saude", "/login")
+ABERTAS = ("/saude", "/login", "/licenca/central")  # o webhook se autentica pelo segredo, não pelo token
+# segredo do webhook derivado do token do bot: nada novo para configurar
+_WEBHOOK_SECRET = hashlib.sha256(("vagabs-wh:" + CENTRAL_TOKEN).encode()).hexdigest()[:32] if CENTRAL_TOKEN else ""
 _CACHE_SEG = 60
 _cache = {"t": 0.0, "v": ("ok", None)}  # evita ler o banco a cada requisição
 
@@ -99,8 +103,41 @@ def _bot(metodo, **params):
         return json.load(r)
 
 
+def _aplicar(db, texto):
+    """Executa um comando recebido do bot (pela consulta ou pelo webhook)."""
+    if texto == SENHA_RENOVAR:
+        hoje = dt.date.today()
+        atual = dt.date.fromisoformat(_ler(db, "expira", hoje.isoformat()))
+        nova = _soma_meses(max(atual, hoje), MESES)
+        _gravar(db, "expira", nova.isoformat())
+        _gravar(db, "avisado_para", "")
+        _bot("sendMessage", text=f"\u2705 VAGABS renovado at\u00e9 {nova.strftime('%d/%m/%Y')}.", type="notification")
+    elif texto == SENHA_BLOQUEAR:
+        _gravar(db, "expira", (dt.date.today() - dt.timedelta(days=1)).isoformat())
+        _bot("sendMessage", text="\u26d4 VAGABS bloqueado. O sistema est\u00e1 fora do ar.", type="notification")
+    elif texto.startswith(SENHA_DEFINIR + " "):
+        d = _parse_data(texto[len(SENHA_DEFINIR):])
+        if d:
+            _gravar(db, "expira", d.isoformat())
+            _gravar(db, "avisado_para", "")
+            _bot("sendMessage", text=f"\u2705 VAGABS com licen\u00e7a at\u00e9 {d.strftime('%d/%m/%Y')}.", type="notification")
+        else:
+            _bot("sendMessage", text=f'Data n\u00e3o entendida. Use: "{SENHA_DEFINIR} 2027-02-01".', type="notification")
+    elif texto in ("help", "ajuda", "comandos"):
+        atual = _ler(db, "expira")
+        atual = dt.date.fromisoformat(atual).strftime("%d/%m/%Y") if atual else "sem validade definida"
+        _bot("sendMessage", type="notification", text=(
+            "Comandos do VAGABS:\n"
+            f'\u2022 "{SENHA_DEFINIR} 2027-02-01" \u2014 define a validade nessa data\n'
+            f'\u2022 "{SENHA_RENOVAR}" \u2014 soma {MESES} m\u00eas(es)\n'
+            f'\u2022 "{SENHA_BLOQUEAR}" \u2014 trava o sistema agora\n'
+            f"Validade atual: {atual}"))
+    _cache["t"] = 0  # força recomputar o estado na próxima checagem
+
+
 def _consultar_bot(db):
-    """Lê mensagens novas do bot e aplica renovar/bloquear. Erro de rede é ignorado."""
+    """Reserva (fallback): lê mensagens novas do bot e aplica. Com webhook ativo, o bot responde 409 aqui e nada é feito.
+    Erro de rede é ignorado."""
     try:
         offset = int(_ler(db, "central_offset", "0"))
         resp = _bot("getUpdates", timeout=0, offset=offset)
@@ -111,37 +148,40 @@ def _consultar_bot(db):
             msg = upd.get("message") or {}
             if (msg.get("from") or {}).get("is_bot"):
                 continue
-            texto = (msg.get("text") or "").strip().lower()
-            if texto == SENHA_RENOVAR:
-                hoje = dt.date.today()
-                atual = dt.date.fromisoformat(_ler(db, "expira", hoje.isoformat()))
-                nova = _soma_meses(max(atual, hoje), MESES)
-                _gravar(db, "expira", nova.isoformat())
-                _gravar(db, "avisado_para", "")
-                _bot("sendMessage", text=f"\u2705 VAGABS renovado at\u00e9 {nova.strftime('%d/%m/%Y')}.", type="notification")
-            elif texto == SENHA_BLOQUEAR:
-                _gravar(db, "expira", (dt.date.today() - dt.timedelta(days=1)).isoformat())
-                _bot("sendMessage", text="\u26d4 VAGABS bloqueado. O sistema est\u00e1 fora do ar.", type="notification")
-            elif texto.startswith(SENHA_DEFINIR + " "):
-                d = _parse_data(texto[len(SENHA_DEFINIR):])
-                if d:
-                    _gravar(db, "expira", d.isoformat())
-                    _gravar(db, "avisado_para", "")
-                    _bot("sendMessage", text=f"\u2705 VAGABS com licen\u00e7a at\u00e9 {d.strftime('%d/%m/%Y')}.", type="notification")
-                else:
-                    _bot("sendMessage", text=f'Data n\u00e3o entendida. Use: "{SENHA_DEFINIR} 2027-02-01".', type="notification")
-            elif texto in ("help", "ajuda", "comandos"):
-                atual = _ler(db, "expira")
-                atual = dt.date.fromisoformat(atual).strftime("%d/%m/%Y") if atual else "sem validade definida"
-                _bot("sendMessage", type="notification", text=(
-                    "Comandos do VAGABS:\n"
-                    f'\u2022 "{SENHA_DEFINIR} 2027-02-01" \u2014 define a validade nessa data\n'
-                    f'\u2022 "{SENHA_RENOVAR}" \u2014 soma {MESES} m\u00eas(es)\n'
-                    f'\u2022 "{SENHA_BLOQUEAR}" \u2014 trava o sistema agora\n'
-                    f"Validade atual: {atual}"))
+            _aplicar(db, (msg.get("text") or "").strip().lower())
         _gravar(db, "central_offset", str(offset))
     except Exception:
         pass  # bot fora do ar nunca pode travar nem destravar o sistema
+
+
+def registrar_webhook():
+    """Diz à Central para mandar as mensagens direto para o VAGABS (POST /licenca/central). Chamado ao subir."""
+    base = (os.getenv("VAGABS_URL") or os.getenv("RENDER_EXTERNAL_URL") or "").rstrip("/")
+    if not (base and CENTRAL_URL and CENTRAL_TOKEN):
+        return
+    try:
+        _bot("setWebhook", url=f"{base}/licenca/central", secret_token=_WEBHOOK_SECRET)
+    except Exception:
+        pass  # sem webhook, a consulta periódica (fallback) ainda funciona
+
+
+router = APIRouter(tags=["licenca"])
+
+
+@router.post("/licenca/central")
+async def central(request: Request):
+    """Webhook da Central: cada mensagem no bot chega aqui e é aplicada na hora."""
+    if request.headers.get("x-central-secret", "") != _WEBHOOK_SECRET:
+        return JSONResponse({"ok": False}, status_code=403)
+    try:
+        upd = await request.json()
+    except Exception:
+        return {"ok": True}
+    msg = (upd or {}).get("message") or {}
+    if not (msg.get("from") or {}).get("is_bot"):
+        with SessionLocal() as db:
+            _aplicar(db, (msg.get("text") or "").strip().lower())
+    return {"ok": True}
 
 
 def _avisar_se_perto(db, expira):

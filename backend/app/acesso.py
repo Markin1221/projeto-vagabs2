@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from . import config
 
 router = APIRouter(tags=["acesso"])
-ABERTAS = ("/saude", "/login")
+ABERTAS = ("/saude", "/login", "/licenca/central")  # o webhook da licença se autentica pelo próprio segredo
 
 
 def _token() -> str:

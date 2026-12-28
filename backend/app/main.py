@@ -15,6 +15,7 @@ async def ciclo_de_vida(_):
     """Cria as tabelas que ainda não existem (ex.: tabela nova após uma atualização), sem apagar dados."""
     try:
         preparar_banco(engine)
+        licenca.registrar_webhook()  # pede à Central para mandar as mensagens direto pro VAGABS
         if config.SEED_AO_SUBIR:
             with SessionLocal() as db:
                 carregar(db)
@@ -29,6 +30,7 @@ app.middleware("http")(licenca.exigir_licenca)  # licença vencida responde 503;
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGENS, allow_methods=["*"], allow_headers=["*"], max_age=7200,  # o navegador não repete o OPTIONS a cada chamada
                    expose_headers=["Content-Disposition"])  # o navegador só deixa ler o nome do arquivo baixado com isso
 app.include_router(acesso.router)
+app.include_router(licenca.router)
 app.include_router(centros_custo.router)
 app.include_router(eventos.router)
 app.include_router(folha.router)
