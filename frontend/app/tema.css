@@ -213,3 +213,16 @@
 :root[data-v="2"] .btn.primario { font-weight: 600; }
 :root[data-v="2"] .painel.colapso { padding: 0; }
 :root[data-v="2"] .lateral button, :root[data-v="2"] .lateral button .nome { font-size: 14px; white-space: nowrap; }
+
+/* ---------- Janela média (tablet ou meia tela): menu vira uma coluna estreita, ícone com o nome curto ----------
+   Em linha, as ferramentas não cabiam: o menu alargava a página e o conteúdo saía cortado. */
+@media (min-width: 721px) and (max-width: 960px) {
+  :root[data-v="2"] .app { grid-template-columns: 92px minmax(0, 1fr); }
+  :root[data-v="2"] .lateral { position: sticky; height: 100vh; flex-flow: column nowrap; align-items: stretch; gap: 0; padding: 12px 8px 56px; overflow-y: auto; border-right: 1px solid var(--lateral-borda); border-bottom: 0; }
+  :root[data-v="2"] .marca-app { display: none; }
+  :root[data-v="2"] .lateral ul { display: grid; grid-template-columns: minmax(0, 1fr); }
+  :root[data-v="2"] .lateral button { width: 100%; flex-direction: column; justify-content: center; gap: 4px; min-height: 54px; padding: 7px 2px; }
+  :root[data-v="2"] .lateral button.ativa::before, :root[data-v="2"] .lateral button .nome { display: none; }
+  :root[data-v="2"] .lateral button .curto { display: block; font-size: 12px; line-height: 1.2; }
+  :root[data-v="2"] .lateral-fim { margin-top: 8px !important; padding-top: 8px; /* logo abaixo dos outros: no pé, o Cofrinho cobria */ border-top: 1px solid var(--lateral-borda); }
+}

@@ -1,5 +1,5 @@
 /* Estoque do administrativo: cartões em vez de planilha. Usa só os tokens de globals.css (claro e escuro). */
-.est { display: grid; gap: 16px; }
+.est { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 
 /* Ações rápidas */
 .est-acoes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }

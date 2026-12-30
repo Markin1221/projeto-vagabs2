@@ -52,7 +52,7 @@ button { cursor: pointer; }
 .topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 26px 32px 6px; max-width: 1240px; margin: 0 auto; }
 .topo h1 { font-size: 24px; font-weight: 600; letter-spacing: -.015em; line-height: 1.25; }
 .topo p { color: var(--tinta-2); margin-top: 2px; }
-main { max-width: 1240px; margin: 0 auto; padding: 18px 32px 80px; display: grid; gap: 18px; }
+main { max-width: 1240px; margin: 0 auto; padding: 18px 32px 80px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 
 /* ===== Botões e campos ===== */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 7px 13px; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--painel); color: var(--tinta); font-weight: 500; white-space: nowrap; transition: background .12s, border-color .12s; }
