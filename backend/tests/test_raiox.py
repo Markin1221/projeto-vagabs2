@@ -1,7 +1,7 @@
 import pytest
 
 from app import config, raiox
-from app.routers import raiox as rota
+from app.routers import area_restrita as rota
 
 
 @pytest.fixture()

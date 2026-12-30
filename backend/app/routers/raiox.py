@@ -1,6 +1,5 @@
-"""Raio-X do caixa: aba protegida por uma senha própria (RAIOX_SENHA), além da senha geral do sistema.
+"""Raio-X do caixa: aba protegida por uma senha própria (RAIOX_SENHA), além da senha geral do sistema (ver area_restrita.py).
 
-POST /raiox/login           troca a senha do Raio-X por um token (mandado depois no cabeçalho X-Raiox-Token)
 GET  /raiox/meses           histórico salvo (época boa + meses enviados)
 POST /raiox/analisar        prévia de um extrato mensal, comparada com o histórico (não salva)
 POST /raiox/salvar          analisa o extrato e grava o mês (substitui se já existir)
@@ -10,14 +9,11 @@ GET  /raiox/completa       análise do período inteiro (empréstimos e devoluç
 POST /raiox/completa/parecer     parecer da IA sobre o período inteiro
 GET  /raiox/relatorio.xlsx  relatório em Excel (resumo geral + uma aba por mês + época boa)
 """
-import hashlib
-import hmac
 import json
 import time
 
-from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import Response
-from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -27,31 +23,9 @@ from ..db import get_db
 from ..desempenho import vez_na_fila
 from ..models import RaioxMes, RaioxParecer
 from ..seed.carregar import carregar_raiox_base
+from .area_restrita import exigir_raiox
 
 router = APIRouter(prefix="/raiox", tags=["raiox"])
-
-
-def _token() -> str:
-    return hmac.new(config.RAIOX_SENHA.encode(), b"vagabs-raiox", hashlib.sha256).hexdigest()
-
-
-def exigir_raiox(x_raiox_token: str = Header(default="")):
-    if not config.RAIOX_SENHA or not hmac.compare_digest(x_raiox_token.strip(), _token()):
-        raise HTTPException(403, "Área protegida. Entre com a senha do Raio-X.")
-
-
-class Login(BaseModel):
-    senha: str
-
-
-@router.post("/login")
-def login(d: Login):
-    if not config.RAIOX_SENHA:
-        raise HTTPException(403, "Aba fechada: defina RAIOX_SENHA no servidor.")
-    if not hmac.compare_digest(d.senha.strip(), config.RAIOX_SENHA):
-        time.sleep(0.8)
-        raise HTTPException(403, "Senha do Raio-X incorreta")
-    return {"token": _token()}
 
 
 def _doc(m: RaioxMes) -> dict:

@@ -23,6 +23,8 @@ servidor no meio do processamento. Leia o upload com `arquivo.file.read()`.
 | Arquivo | O que faz |
 |---|---|
 | `app/main.py` | monta a API, CORS, middleware de senha e `/saude` |
+| `modulos.txt` | **funções ligadas neste servidor**, uma por linha |
+| `app/modulos.py` | lê o `modulos.txt` e registra só as rotas dos módulos ligados |
 | `app/acesso.py` | `POST /login` troca `SENHA_ACESSO` por um token; as demais rotas exigem `Authorization: Bearer <token>` |
 | `app/planilha.py` | ler e gravar `.xlsx` linha a linha (sem pandas) |
 | `app/pdf.py` | leitura rápida de PDF, com o pdfplumber de reserva |
@@ -36,7 +38,7 @@ servidor no meio do processamento. Leia o upload com `arquivo.file.read()`.
 | `app/comparador.py` | extrato do banco × planilha do DDATA |
 | `app/caixinha.py` | caixinha → CSV |
 | `app/raiox.py`, `raiox_excel.py`, `resumos.py` | área restrita (ver abaixo) |
-| `app/classificador.py` | classificador antigo do extrato do Sol (rotas ainda ativas, fora do menu) |
+| `app/classificador.py` | classificador antigo do extrato do Sol (módulo `classificador`, fora do menu) |
 | `app/seed/` | `carregar.py` + JSONs iniciais em `dados/` |
 | `scripts/gerar_seed_da_planilha.py` | gerou uma vez o `eventos.json` a partir da planilha Contabil |
 

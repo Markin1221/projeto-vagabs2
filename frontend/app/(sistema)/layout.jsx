@@ -9,9 +9,10 @@ import MobileTabelas from "../ui/MobileTabelas";
 import Mascote from "../ui/Mascote";
 import Cofrinho from "../ui/Cofrinho";
 import { API, lerToken } from "../lib";
-import { ConfigProvider } from "../config";
+import { ConfigProvider, ligado } from "../config";
 import { Folha as IconeFolha, Conferir, Etiqueta, Comparar, Cofre, Engrenagem, Sol, Lua, Onibus, Caixa, Grafico, Calendario, Pessoas } from "../ui/Icones";
 
+// Cada ferramenta só aparece se o módulo dela estiver em backend/modulos.txt.
 const FERRAMENTAS = [
   { href: "/folha", curto: "Folha", nome: "Folha de pagamento", Icone: IconeFolha, titulo: "Lançamentos da folha", desc: "Converta o Resumo Geral dos PDFs em lançamentos prontos para importar." },
   { href: "/conferencia", curto: "Conferir", nome: "Conferência da folha", Icone: Conferir, titulo: "Conferência da folha", desc: "Confira os recibos de cada funcionário e gere a planilha de pagamento." },
@@ -33,10 +34,11 @@ export default function LayoutSistema({ children }) {
   const [menuMascote, setMenuMascote] = useState(false);
   const [acesso, setAcesso] = useState("conectando"); // conectando | login | ok | falha | expirada
   const [contato, setContato] = useState("");
+  const [modulos, setModulos] = useState(null); // módulos ligados no servidor
   const conectar = () => {
     setAcesso("conectando");
     fetch(API + "/saude").then((r) => r.json())
-      .then((c) => { if (c.licenca === "expirada") { setContato(c.contato || ""); setAcesso("expirada"); } else setAcesso(!c.protegido || lerToken() ? "ok" : "login"); })
+      .then((c) => { setModulos(c.modulos || null); if (c.licenca === "expirada") { setContato(c.contato || ""); setAcesso("expirada"); } else setAcesso(!c.protegido || lerToken() ? "ok" : "login"); })
       .catch(() => setAcesso("falha"));
   };
   useEffect(() => {
@@ -63,7 +65,11 @@ export default function LayoutSistema({ children }) {
     setTema(novo); document.documentElement.dataset.theme = novo;
     try { localStorage.setItem("vagabs-tema", novo); } catch {}
   }
-  const f = [...FERRAMENTAS, CONFIG].find((x) => caminho?.startsWith(x.href)) || FERRAMENTAS[0];
+  const ferramentas = FERRAMENTAS.filter((t) => ligado(modulos, t.href));
+  const aberta = [...ferramentas, CONFIG].find((x) => caminho?.startsWith(x.href));
+  const f = aberta || ferramentas[0] || CONFIG;
+  // endereço de ferramenta desligada (ou a raiz, que manda para /folha): abre a primeira ligada
+  useEffect(() => { if (acesso === "ok" && !aberta) router.replace(f.href); }, [acesso, aberta, f.href, router]);
   const Item = ({ t, n }) => {
     const ativa = t.href === f.href;
     return (
@@ -87,7 +93,7 @@ export default function LayoutSistema({ children }) {
     );
   }
   return (
-    <ConfigProvider>
+    <ConfigProvider modulos={modulos}>
       <MobileTabelas />
       <div className="app" data-linha={f.href.slice(1)}>
         <nav className="lateral" aria-label="Ferramentas">
@@ -95,7 +101,7 @@ export default function LayoutSistema({ children }) {
             <img className="logo-img logo-claro" src="/logo-claro.png" alt="VAGABS — Versátil Assistente de Gestão Administrativa, Business e Serviços" />
             <img className="logo-img logo-escuro" src="/logo-escuro.png" alt="" aria-hidden="true" />
           </div>
-          <ul>{FERRAMENTAS.map((t, i) => <Item key={t.href} t={t} n={i + 1} />)}</ul>
+          <ul>{ferramentas.map((t, i) => <Item key={t.href} t={t} n={i + 1} />)}</ul>
           <ul className="lateral-fim"><Item t={CONFIG} n="•" /></ul>
         </nav>
         <div className="principal">
@@ -117,7 +123,7 @@ export default function LayoutSistema({ children }) {
             </button>
             </div>
           </header>
-          <main key={f.href}>{children}</main>
+          <main key={f.href}>{aberta && children}</main>
         </div>
       </div>
       {(mascote === "ambos" || mascote === "onibus") && <Mascote linha={f.href.slice(1)} />}

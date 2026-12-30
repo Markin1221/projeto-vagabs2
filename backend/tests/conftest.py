@@ -5,9 +5,12 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import models  # noqa: F401
+from app import modulos
 from app.db import Base, get_db
-from app.main import app
-from app.seed.carregar import carregar
+
+modulos.ATIVOS = list(modulos.MODULOS)  # os testes cobrem todos, seja qual for o modulos.txt; precisa vir antes do main
+from app.main import app  # noqa: E402
+from app.seed.carregar import carregar  # noqa: E402
 
 
 @pytest.fixture()

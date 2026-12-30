@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..desempenho import modulo, vez_na_fila
 from ..models import ResumoCustos
-from .raiox import exigir_raiox
+from .area_restrita import exigir_raiox
 
 rs = modulo("app.resumos")  # usa o openpyxl inteiro: só carrega quando alguém abre a área
 router = APIRouter(prefix="/resumos", tags=["resumos"], dependencies=[Depends(exigir_raiox)])

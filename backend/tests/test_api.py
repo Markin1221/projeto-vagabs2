@@ -1,5 +1,6 @@
 def test_saude(client):
-    assert client.get("/saude").json() == {"status": "ok", "protegido": False}
+    r = client.get("/saude").json()
+    assert r["status"] == "ok" and r["protegido"] is False and "folha" in r["modulos"]
 
 
 def test_lista_centros_e_itens(client):

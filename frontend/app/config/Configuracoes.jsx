@@ -1,8 +1,8 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useConfig } from "../config";
-import { CHAVE_CHEGADA, CHAVE_TOKEN } from "../pagina-secreta/operacoes";
+import { ligado, useConfig } from "../config";
+import { CHAVE_CHEGADA, CHAVE_TOKEN, OPERACOES } from "../pagina-secreta/operacoes";
 import Modal from "../ui/Modal";
 import { API, autFetch } from "../lib";
 
@@ -53,7 +53,7 @@ function LogoOculta() {
 }
 
 export default function Configuracoes() {
-  const { dicas, setDicas } = useConfig();
+  const { dicas, setDicas, modulos } = useConfig();
   return (
     <>
       <section className="painel">
@@ -64,7 +64,7 @@ export default function Configuracoes() {
           <span><b>Mostrar dicas passo a passo</b><small>Cada ferramenta exibe um guia curto de como usar. Desligue quando já souber o caminho.</small></span>
         </label>
       </section>
-      <LogoOculta />
+      {OPERACOES.some((o) => ligado(modulos, o.href)) && <LogoOculta />}
     </>
   );
 }

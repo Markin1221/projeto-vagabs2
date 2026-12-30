@@ -1,0 +1,20 @@
+# Funções ligadas neste servidor, uma por linha.
+# Para desligar, apague a linha ou ponha # na frente. Depois reinicie o servidor (no Render: commit e push).
+# Desligar não apaga dado nenhum: ao religar, está tudo lá.
+
+folha           # Folha de pagamento
+conferencia     # Conferência da folha
+funcionarios    # Funcionários
+quinzena        # Quinzena dos permissionários
+extrato         # Extrato × DDATA
+caixinha        # Caixinha
+orcamento       # Orçado × Realizado
+estoque         # Estoque do administrativo
+calendario      # Calendário de pagamentos
+
+# área restrita (aparece só para quem tem a senha dela)
+tapa-buraco     # Raio-X do caixa
+resumos         # Resumos financeiros
+
+# sem tela no menu
+classificador   # classificador antigo do extrato do Sol

@@ -139,6 +139,16 @@ No frontend, só `NEXT_PUBLIC_API_URL`: o endereço da API. Ele é gravado no bu
 
 ---
 
+## Módulos: escolher as funções de cada servidor
+
+O arquivo [`backend/modulos.txt`](backend/modulos.txt) lista as funções ligadas, uma por linha. O que não está nele fica
+desligado: a API não cria as rotas (404) e a tela não mostra no menu. Os dados ficam guardados no banco.
+
+Para desligar uma função, ponha `#` na frente da linha e reinicie a API (no Render, commit e push). Nome escrito errado
+impede a API de subir, com a lista dos nomes válidos no log. O front não precisa de novo deploy.
+
+---
+
 ## Deploy
 
 - **Frontend:** Vercel, com *Root Directory* `frontend` e `NEXT_PUBLIC_API_URL` apontando para a API.
